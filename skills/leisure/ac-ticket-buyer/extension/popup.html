@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><style>body{font:13px system-ui;width:400px;padding:10px}textarea{width:100%;height:100px;font:11px monospace}input{width:100%}button{padding:6px 10px;margin:4px 4px 4px 0}#st{font-weight:700}</style>
+<div id="st"></div>
+<p>Slug do evento (parte depois de /event/ na URL; obrigatorio para armar):<input id="slug"></p>
+<p>Validade (minutos): <input id="ttl" type="number" value="120" style="width:80px"></p>
+<button id="arm">ARMAR</button><button id="dis">Desarmar (apaga endereco)</button>
+<p>Plano (JSON array; vazio = padrao: inteiras Superior, depois Inferior):</p><textarea id="plan"></textarea>
+<p>Endereco (JSON {nome,sobrenome,cep,estado,cidade,bairro,rua,numero,apto}); apagado apos a compra e ao desarmar:</p><textarea id="addr"></textarea>
+<button id="save">Salvar</button><pre id="last"></pre>
+<script src="popup.js"></script>

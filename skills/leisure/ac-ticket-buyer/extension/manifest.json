@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "AC Ticket Buyer (Ticketmaster BR)",
+  "version": "2.0.0",
+  "description": "Avisa quando a fila libera e roda a compra ate o PAGAMENTO. Nunca paga.",
+  "permissions": ["storage", "notifications"],
+  "icons": { "48": "icon.png" },
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "AC Ticket Buyer" },
+  "content_scripts": [
+    { "matches": ["https://ticketmasterbr.queue-it.net/*"], "js": ["queue.js"], "run_at": "document_idle" },
+    { "matches": ["https://www.ticketmaster.com.br/*"], "js": ["tm-buy.js", "sale.js"], "run_at": "document_idle" }
+  ]
+}
