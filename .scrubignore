@@ -1,0 +1,6 @@
+# caminhos ignorados pelo scrub.mjs (um prefixo relativo por linha)
+# fixtures de teste e docs que citam placeholders de exemplo
+cli/src/
+docs/
+README.md
+AGENTS.md

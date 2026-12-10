@@ -1,0 +1,38 @@
+title = "ac-skills"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "br-cpf"
+description = "CPF"
+regex = '''\b\d{3}\.\d{3}\.\d{3}-\d{2}\b'''
+tags = ["pii", "br"]
+
+[[rules]]
+id = "br-cnpj"
+description = "CNPJ"
+regex = '''\b\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}\b'''
+tags = ["pii", "br"]
+
+[[rules]]
+id = "windows-user-path"
+description = "Caminho com nome de usuario do Windows"
+regex = '''(?i)[A-Z]:\\Users\\[^\\\s"']+'''
+tags = ["pii", "path"]
+
+[[rules]]
+id = "unix-home-path"
+description = "Caminho com nome de usuario em /home"
+regex = '''/home/[a-z][a-z0-9_-]+/'''
+tags = ["pii", "path"]
+[rules.allowlist]
+regexes = ['''/home/(user|you|name|username)/''']
+
+[[rules]]
+id = "email-address"
+description = "E-mail"
+regex = '''[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'''
+tags = ["pii"]
+[rules.allowlist]
+regexes = ['''noreply@''', '''@example\.(com|org|net)''']
