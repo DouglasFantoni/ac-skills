@@ -1,0 +1,26 @@
+{
+  "name": "ac-skills-cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Instalador das skills do repositório ac-skills (fonte da verdade)",
+  "bin": {
+    "acs": "dist/index.js",
+    "ac-skills": "dist/index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch",
+    "typecheck": "tsc -p tsconfig.json",
+    "pretest": "tsc -p tsconfig.build.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
