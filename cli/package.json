@@ -9,7 +9,7 @@
     "ac-skills": "dist/index.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -22,5 +22,6 @@
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
-  }
+  },
+  "packageManager": "pnpm@10.28.0"
 }

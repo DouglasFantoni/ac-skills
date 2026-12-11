@@ -1,0 +1,42 @@
+name: Manutenção semanal
+
+on:
+  schedule:
+    - cron: "43 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Auditoria completa
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: cli/package.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: cli/pnpm-lock.yaml
+      - working-directory: cli
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm audit --audit-level low
+          pnpm outdated | tee -a "$GITHUB_STEP_SUMMARY" || true   # informativo
+      - name: Varredura completa (scan e audit)
+        run: |
+          sh scripts/scan.sh --all
+          node skills/dev/ac-personal-data-remover/scripts/scrub.mjs audit .
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"

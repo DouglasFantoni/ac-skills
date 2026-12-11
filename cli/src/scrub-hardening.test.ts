@@ -16,7 +16,7 @@ const run = (args: string[], input?: string, cwd?: string) =>
     encoding: 'utf8',
     input,
     cwd,
-    env: { PATH: process.env.PATH ?? '', HOME: tmp, AC_SKILLS_STATE: state },
+    env: { ...process.env, HOME: tmp, USERPROFILE: tmp, AC_SKILLS_STATE: state },
   });
 const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 

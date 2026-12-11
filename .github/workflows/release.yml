@@ -1,0 +1,77 @@
+name: Release
+
+# Publica o instalador (acs) quando uma tag vX.Y.Z é criada. As skills não vão no release:
+# elas têm valores pessoais e são instaladas pelo acs a partir do clone.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release do acs
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write        # criar o release
+      id-token: write        # atestado de procedência (repo público)
+      attestations: write
+    environment: release   # crie o environment no GitHub; com required reviewers se o plano permitir
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: A tag aponta para um commit da main
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "::error::a tag não está na main"; exit 1; }
+      - name: A tag bate com a versão do cli/package.json
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          v=$(node -p "require('./cli/package.json').version")
+          [ "v$v" = "$TAG" ] || { echo "::error::tag $TAG != cli/package.json v$v"; exit 1; }
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: cli/package.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: cli/pnpm-lock.yaml
+      - name: Build e testes
+        working-directory: cli
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm typecheck
+          pnpm build
+          pnpm test
+      - name: Empacotar o acs
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir -p out/acs
+          cp -r cli/dist cli/package.json out/acs/
+          tar -czf "out/acs-${TAG}.tgz" -C out acs
+          (cd out && sha256sum "acs-${TAG}.tgz" > SHA256SUMS)
+      - name: Atestado de procedência (só repo público)
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest@v4
+        with:
+          subject-path: out/acs-*.tgz
+      - name: Criar o release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          PRE=""; case "$TAG" in *-*) PRE="--prerelease";; esac
+          gh release create "$TAG" "out/acs-${TAG}.tgz" out/SHA256SUMS \
+            --title "$TAG" --generate-notes --verify-tag $PRE

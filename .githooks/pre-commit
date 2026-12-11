@@ -9,7 +9,11 @@ else
 fi
 if command -v gitleaks >/dev/null 2>&1; then
   # gitleaks >= 8.19: "git --staged"; versoes antigas: "protect --staged"
-  gitleaks git --staged --config .gitleaks.toml --redact 2>/dev/null || gitleaks protect --staged --config .gitleaks.toml --redact || exit 1
+  if gitleaks git --help >/dev/null 2>&1; then
+    gitleaks git --staged --config .gitleaks.toml --redact || exit 1
+  else
+    gitleaks protect --staged --config .gitleaks.toml --redact || exit 1
+  fi
 else
   echo "[pre-commit] gitleaks nao instalado: rodou so scan.sh e o verify (recomendado instalar o gitleaks)."
 fi

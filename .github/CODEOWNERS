@@ -1,0 +1,9 @@
+# Dono padrão de tudo
+* @DouglasFantoni
+
+# Mudanças que afetam o que é instalado/vazado pedem atenção extra
+/.github/ @DouglasFantoni
+/scripts/ @DouglasFantoni
+/.githooks/ @DouglasFantoni
+/.gitleaks.toml @DouglasFantoni
+/skills/dev/ac-personal-data-remover/ @DouglasFantoni
