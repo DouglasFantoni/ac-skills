@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -271,7 +271,9 @@ describe('--project', () => {
   it('resolveProjectRoot usa a raiz do repositório git do diretório atual', () => {
     const proj = mkProject('projD');
     mkdirSync(join(proj, 'sub', 'dir'), { recursive: true });
-    expect(resolveProjectRoot(undefined, join(proj, 'sub', 'dir'))).toBe(resolveProjectRoot(proj));
+    // no Windows o tmp pode vir em nome curto (RUNNER~1): compara pelo caminho real
+    const real = (p: string) => realpathSync.native(p);
+    expect(real(resolveProjectRoot(undefined, join(proj, 'sub', 'dir')))).toBe(real(resolveProjectRoot(proj)));
   });
 });
 
