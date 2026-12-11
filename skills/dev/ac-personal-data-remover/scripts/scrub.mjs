@@ -422,7 +422,7 @@ function cmdApply(root, opts) {
 
 /** Pre-commit: varre o que esta no INDEX (blobs staged), com os valores conhecidos; nao imprime valores. */
 function cmdVerifyStaged(root, opts) {
-  const names = spawnSync('git', ['-C', root, 'diff', '--cached', '--name-only', '--diff-filter=ACM', '-z'], { encoding: 'utf8', windowsHide: true });
+  const names = spawnSync('git', ['-C', root, 'diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z'], { encoding: 'utf8', windowsHide: true });
   if (names.status !== 0) throw new Error('nao consegui listar os arquivos staged (o caminho e um repositorio git?)');
   const known = knownVars(opts.vars);
   const findings = [];

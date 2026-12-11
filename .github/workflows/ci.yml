@@ -1,0 +1,164 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+  workflow_dispatch:
+
+# Menor privilégio possível; jobs que precisam de mais declaram o seu.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CI: "1"
+  FORCE_COLOR: "0"
+
+jobs:
+  # 1) Versões das skills (o título do PR é checado em pr-title.yml). Rápido: falha cedo.
+  conventions:
+    name: Convenções
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Skill alterada exige bump de versão
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: sh scripts/check-skill-versions.sh "origin/$BASE_REF"
+
+  # 2) Build, tipos e testes em Linux, Windows e macOS (o instalador roda nos três).
+  test:
+    name: Testes (${{ matrix.os }}, node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        node: ["22", "24"]
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: cli/package.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+          cache-dependency-path: cli/pnpm-lock.yaml
+      - name: Git (identidade só para os testes)
+        run: |
+          git config --global user.name "CI"
+          git config --global user.email "ci@example.com"
+          git config --global init.defaultBranch main
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Build
+        run: pnpm build
+      - name: Testes
+        run: pnpm test
+      - name: Validar skills com o binário recém-compilado
+        working-directory: .
+        run: node cli/dist/index.js validate
+
+  # 3) Segurança e privacidade: nada pessoal pode entrar (o repo vai ficar público).
+  security:
+    name: Segurança e privacidade
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read   # o gitleaks-action lista os commits do PR
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: scan.sh (padrões sensíveis; não imprime o conteúdo achado)
+        run: sh scripts/scan.sh --all
+      - name: Auditoria de dados pessoais (scrub audit, só FAIL bloqueia)
+        run: node skills/dev/ac-personal-data-remover/scripts/scrub.mjs audit .
+      - name: gitleaks (commits do push/PR; o histórico inteiro roda no maintenance.yml)
+        if: github.event_name != 'merge_group'   # a action não suporta merge_group
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"   # o SARIF traz caminhos e e-mails de autor
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+          GITLEAKS_ENABLE_COMMENTS: "false"
+      - name: Cópias do tm-buy.js idênticas
+        run: cmp skills/leisure/ac-ticket-buyer/scripts/tm-buy.js skills/leisure/ac-ticket-buyer/extension/tm-buy.js
+
+  # 4) Dependências (lockfile sem desvio, auditoria de vulnerabilidades).
+  dependencies:
+    name: Dependências
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: cli/package.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: cli/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Auditoria (high ou pior; em PR só avisa, para advisory novo não travar PR alheio)
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        run: pnpm audit --audit-level high
+
+  # 5) Linters de workflow e de shell (os scripts rodam em máquinas de terceiros).
+  lint:
+    name: Lint de workflows e shell
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: actionlint
+        uses: raven-actions/actionlint@v2
+      - name: shellcheck dos scripts
+        run: shellcheck -s sh scripts/*.sh .githooks/pre-commit
+
+  # Check único para a regra de branch protection (não precisa listar a matriz inteira).
+  ci-ok:
+    name: CI ok
+    if: always()
+    needs: [conventions, test, security, dependencies, lint]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Todos os jobs passaram?
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "resultados: $RESULTS"
+          case " $RESULTS " in *" failure "*|*" cancelled "*) exit 1;; esac

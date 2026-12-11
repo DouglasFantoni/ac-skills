@@ -1,0 +1,20 @@
+name: Título do PR
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  titulo:
+    name: Título (Conventional Commits)
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Confere o padrão
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}   # via env: nunca interpolar título em script
+        run: |
+          printf '%s\n' "$PR_TITLE" | grep -Eq '^(feat|fix|docs|chore|refactor|test|ci|build|perf|revert)(\([a-z0-9._/-]+\))?!?: .{3,}' \
+            || { echo "::error::Título do PR fora do padrão. Exemplo: feat(cli): comando doctor"; exit 1; }

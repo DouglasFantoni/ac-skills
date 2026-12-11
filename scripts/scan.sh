@@ -5,10 +5,11 @@
 # Complementa o gitleaks (.gitleaks.toml); nao o substitui. Revise o diff sempre.
 set -u
 MODE="${1:---all}"
-cd "$(git rev-parse --show-toplevel)" || exit 2
+TOP=$(git rev-parse --show-toplevel 2>/dev/null) && [ -n "$TOP" ] || { echo "[scan] erro: nao e um repositorio git; nao varri nada (falha fechada)" >&2; exit 2; }
+cd "$TOP" || exit 2
 
 if [ "$MODE" = "--staged" ]; then
-  FILES=$(git diff --cached --name-only --diff-filter=ACM)
+  FILES=$(git diff --cached --name-only --diff-filter=ACMR)
 else
   FILES=$( (git ls-files; git ls-files --others --exclude-standard) | sort -u )
 fi
@@ -17,6 +18,8 @@ fi
 PATTERNS='ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|Bearer [A-Za-z0-9._-]{20,}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2}|[0-9]{2}\.[0-9]{3}\.[0-9]{3}/[0-9]{4}-[0-9]{2}|[A-Za-z]:\\Users\\[A-Za-z0-9._-]+|/home/[a-z][a-z0-9_-]+/|(password|passwd|senha|secret|token|api[_-]?key)[[:space:]]*[:=][[:space:]]*["'"'"']?[A-Za-z0-9/+_.-]*[0-9][A-Za-z0-9/+_.-]{6,}'
 EMAIL='[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}'
 FOUND=0
+ERRF=$(mktemp "${TMPDIR:-/tmp}/acs-scan.XXXXXX") || exit 2
+trap 'rm -f "$ERRF"' EXIT
 # nunca imprime o conteudo achado (so arquivo:linha): o log do terminal/CI nao pode virar vazamento
 report() { # $1=arquivo $2=tipo ; stdin = "linha:conteudo"
   cut -d: -f1 | sed "s|^|    $1:|; s|\$| ($2)|"
@@ -39,9 +42,9 @@ printf '%s\n' "$FILES" | while IFS= read -r f; do
     [ -n "$MAILS" ] && echo "$MAILS" | report "$f" email
     echo "FOUND" >&2
   fi
-done 2>"${TMPDIR:-/tmp}/.acs-scan.$$" 
-if grep -q FOUND "${TMPDIR:-/tmp}/.acs-scan.$$" 2>/dev/null; then FOUND=1; fi
-rm -f "${TMPDIR:-/tmp}/.acs-scan.$$"
+done 2>"$ERRF"
+if grep -q FOUND "$ERRF" 2>/dev/null; then FOUND=1; fi
+rm -f "$ERRF"
 if [ "$FOUND" -eq 1 ]; then
   echo "[scan] BLOQUEADO. Remova o dado (use variavel de ambiente/config local) ou, se for falso positivo, ajuste o padrao. O conteudo achado nao e impresso."
   exit 1

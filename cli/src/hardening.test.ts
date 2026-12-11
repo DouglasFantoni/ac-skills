@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,6 +17,7 @@ const CLI = resolve(HERE, '..', 'dist', 'index.js');
 const NOTICE = '> **Fonte da verdade:** teste.';
 const skillMd = (name: string, body = '', vis = 'private') =>
   `---\nname: ${name}\ndescription: Skill de teste.\nmetadata:\n  category: dev\n  visibility: ${vis}\n  version: 0.1.0\n---\n\n${NOTICE}\n\n# ${name}\n${body}`;
+const SYMLINKS = process.platform !== 'win32'; // symlink no Windows exige privilégio: o cenário é coberto no Linux/macOS
 const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 
 let tmp: string;
@@ -52,7 +53,7 @@ const run = (args: string[], input?: string, cwd?: string) =>
     encoding: 'utf8',
     input,
     cwd,
-    env: { ...process.env, HOME: home, AC_SKILLS_STATE: state, AC_SKILLS_REPO: repo, CI: '1', AC_FULL_NAME: '' },
+    env: { ...process.env, HOME: home, USERPROFILE: home, AC_SKILLS_STATE: state, AC_SKILLS_REPO: repo, CI: '1', AC_FULL_NAME: '' },
   });
 
 beforeEach(() => {
@@ -117,7 +118,7 @@ describe('BOM (M5)', () => {
 });
 
 describe('destino em repo git (A1)', () => {
-  it('~/.claude em symlink para dotfiles: ignora no git e marcador sem caminho absoluto', () => {
+  it.skipIf(!SYMLINKS)('~/.claude em symlink para dotfiles: ignora no git e marcador sem caminho absoluto', () => {
     mkSkill('ac-d', 'oi {{AC_FULL_NAME}}\n', ['AC_FULL_NAME']);
     setVar('AC_FULL_NAME', 'Maria Falsa', { scope: 'global' });
     const dot = mkRepoDir('dotfiles');
@@ -130,7 +131,7 @@ describe('destino em repo git (A1)', () => {
     const marker = readFileSync(join(dot, 'claude', 'skills', 'ac-d', '.acs-source.json'), 'utf8');
     expect(marker).not.toContain(repo);
   });
-  it('recusa destino que cai dentro do repo ac-skills (por symlink)', () => {
+  it.skipIf(!SYMLINKS)('recusa destino que cai dentro do repo ac-skills (por symlink)', () => {
     mkSkill('ac-r', 'x {{AC_FULL_NAME}}\n', ['AC_FULL_NAME']);
     setVar('AC_FULL_NAME', 'Maria Falsa', { scope: 'global' });
     mkdirSync(join(repo, 'trap'));
@@ -181,7 +182,7 @@ describe('escrita e travas', () => {
     const skill = discoverSkills(repo)[0]!;
     const dest = join(home, '.claude', 'skills', 'ac-w');
     installSkill(ctx(), { version: 2, installs: [] }, skill, { dest, home: 'linux', target: 'claude' });
-    const names = execFileSync('ls', ['-A', dirname(dest)], { encoding: 'utf8' }).split('\n').filter(Boolean);
+    const names = readdirSync(dirname(dest));
     expect(names).toEqual(['ac-w']);
   });
   it('trava: o segundo acquire espera a liberação', async () => {
@@ -223,7 +224,7 @@ describe('frontmatter (nits)', () => {
 });
 
 describe('validate (B6/B7/B10)', () => {
-  it('acusa symlink, UTF-16, description longa e aviso fora do lugar', () => {
+  it.skipIf(!SYMLINKS)('acusa symlink, UTF-16, description longa e aviso fora do lugar', () => {
     mkSkill('ac-v', 'x\n');
     const dir = join(repo, 'skills', 'dev', 'ac-v');
     symlinkSync(join(dir, 'SKILL.md'), join(dir, 'link.md'));

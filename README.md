@@ -114,3 +114,7 @@ O repo guarda só placeholders `{{AC_NOME}}`. Cada skill declara o que usa em `a
 ## Contribuindo (você mesmo, no futuro)
 
 Veja `AGENTS.md` e `docs/conventions.md`. Depois de clonar, ative o hook: `git config core.hooksPath .githooks`.
+
+## CI/CD
+
+Veja [docs/ci.md](docs/ci.md). Localmente: `sh scripts/check.sh`.

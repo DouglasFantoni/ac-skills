@@ -28,3 +28,7 @@ Prefixo `ac-` em todas as skills, nome único no repo, todo `SKILL.md` com o avi
 - Nunca escreva valor pessoal no repo: use `{{AC_NOME}}`, declare em `acs.json` da skill e defina o valor fora do repo (`acs vars set`, pelo stdin). Segredos: variável de ambiente em runtime (declare em `env`), nunca placeholder.
 - Instalação por projeto (`acs ... --project`) nunca dentro deste repo nem no home; não use `git add -f` em pasta instalada.
 - Antes de commitar, rode `acs vars`, `acs validate` e `sh scripts/scan.sh --staged`. Para limpar arquivos existentes use a skill `ac-personal-data-remover`.
+
+## Antes de abrir PR
+
+Rode `sh scripts/check.sh`. Skill alterada exige bump de `version`. Título do PR em Conventional Commits. Detalhes em `docs/ci.md`.
