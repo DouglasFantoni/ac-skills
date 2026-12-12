@@ -58,7 +58,7 @@ export const DETECTORS = [
   { kind: 'os-user', base: 'AC_OS_USER', group: 1, re: /[A-Za-z]:\\Users\\([^\\\s"'`<>|:*?]+)/g, ignore: generic },
   { kind: 'os-user', base: 'AC_OS_USER', group: 1, re: /[A-Za-z]:\\\\Users\\\\([^\\\s"'`<>|:*?]+)/g, ignore: generic },
   { kind: 'os-user', base: 'AC_OS_USER', group: 1, re: /\/mnt\/[a-z]\/Users\/([^/\s"'<>]+)/g, ignore: generic },
-  { kind: 'os-user', base: 'AC_OS_USER', group: 1, re: /\/home\/([a-z_][a-z0-9_-]*)\b/g, ignore: generic },
+  { kind: 'os-user', base: 'AC_OS_USER', group: 1, re: /(?<![A-Za-z0-9_-])\/home\/([a-z_][a-z0-9_-]*)\b/g, ignore: generic },
   { kind: 'os-user', base: 'AC_OS_USER', group: 1, re: /(?<![A-Za-z/])\/Users\/([A-Za-z0-9._-]+)/g, ignore: generic },
 ];
 

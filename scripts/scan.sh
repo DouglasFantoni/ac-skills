@@ -30,10 +30,10 @@ printf '%s\n' "$FILES" | while IFS= read -r f; do
   case "$f" in scripts/scan.sh|.gitleaks.toml) continue;; esac
   # --staged le o blob do index (o que vai para o commit), nao o arquivo em disco
   if [ "$MODE" = "--staged" ]; then
-    HITS=$(git show ":$f" 2>/dev/null | grep -nEI "$PATTERNS" | grep -vE '/home/(user|you|name|username)/')
+    HITS=$(git show ":$f" 2>/dev/null | sed 's#skills/home/#skills/H/#g' | grep -nEI "$PATTERNS" | grep -vE '/home/(user|you|name|username)/')
     MAILS=$(git show ":$f" 2>/dev/null | grep -nEIo "$EMAIL" | grep -vE 'noreply@|@example\.(com|org|net)')
   else
-    HITS=$(grep -nEI "$PATTERNS" -- "$f" 2>/dev/null | grep -vE '/home/(user|you|name|username)/')
+    HITS=$(sed 's#skills/home/#skills/H/#g' -- "$f" 2>/dev/null | grep -nEI "$PATTERNS" | grep -vE '/home/(user|you|name|username)/')
     MAILS=$(grep -nEIo "$EMAIL" -- "$f" 2>/dev/null | grep -vE 'noreply@|@example\.(com|org|net)')
   fi
   if [ -n "$HITS$MAILS" ]; then

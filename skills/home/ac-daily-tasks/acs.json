@@ -1,0 +1,13 @@
+{
+  "variables": {
+    "AC_TASKS_SUPABASE_PROJECT": {
+      "description": "ID (ref) do projeto Supabase autorizado onde fica a lista de tarefas (schema task_organizer)",
+      "example": "abcdefghijklmnopqrst"
+    },
+    "AC_TASKS_DEFAULT_CALENDAR": {
+      "description": "Nome do calendário usado por padrão para compromissos e lembretes das tarefas",
+      "example": "Casa"
+    }
+  },
+  "env": {}
+}

@@ -4,7 +4,7 @@ description: Audita skills, pastas ou repositórios atrás de dados pessoais e s
 metadata:
   category: dev
   visibility: private
-  version: 0.3.2
+  version: 0.3.3
 ---
 
 > **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/dev/ac-personal-data-remover/`). Nunca edite a cópia instalada no agente: altere no repo, commite e rode `acs update`.
