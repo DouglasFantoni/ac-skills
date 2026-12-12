@@ -24,7 +24,7 @@ tags = ["pii", "path"]
 [[rules]]
 id = "unix-home-path"
 description = "Caminho com nome de usuario em /home"
-regex = '''/home/[a-z][a-z0-9_-]+/'''
+regex = '''(?:^|[^A-Za-z0-9_-])/home/[a-z][a-z0-9_-]+/'''
 tags = ["pii", "path"]
 [rules.allowlist]
 regexes = ['''/home/(user|you|name|username)/''']
