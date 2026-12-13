@@ -1,0 +1,21 @@
+{
+  "variables": {
+    "AC_USER_NAME": {
+      "description": "Primeiro nome de quem anuncia",
+      "example": "Fulano"
+    },
+    "AC_BAIRRO": {
+      "description": "Bairro de retirada citado nos anúncios",
+      "example": "Centro"
+    },
+    "AC_CIDADE": {
+      "description": "Cidade e UF da retirada",
+      "example": "Cidade Exemplo - SP"
+    },
+    "AC_FB_GRUPOS": {
+      "description": "Grupos do Facebook permitidos na etapa de audiência, separados por ponto e vírgula",
+      "example": "Grupo A; Grupo B"
+    }
+  },
+  "env": {}
+}
