@@ -1,0 +1,41 @@
+# Carrefour (mercado.carrefour.com.br): conhecimento do site
+
+Confirmado em nov/dez 2026. Site muda: valide e anote novidades em `provedores/carrefour.md` na pasta de dados.
+
+## Estrutura
+- Headless (React Router). `/api/checkout`, `/api/catalog_system` e `intelligent-search` respondem 503: não perca tempo.
+- O CEP regionaliza preço e estoque.
+
+## Busca
+- `fetch('/busca/<termo>')` dentro da aba e parse de `[data-testid=search-product-card]`. Rápido e não navega.
+- O card pode ser o próprio `<a>`: teste `card.matches('a[href*="/produto/"]')` além de procurar o link dentro dele.
+- O sku é o número no fim de `/produto/<slug>-<sku>`.
+- Descarte "Patrocinado". A primeira página é curta: busque também "<produto> <marca>".
+- Cerca de 40 buscas em sequência estouram o tempo: rode `Promise.all` em lotes de 6 numa IIFE assíncrona.
+
+## javascript_tool
+- A saída é truncada (já visto entre ~1000 e ~2000 caracteres): guarde em `window.__res` e leia em partes, ou imprima uma busca por vez.
+- Screenshots já deram timeout repetido: prefira ler o DOM.
+
+## Carrinho
+- Na página do produto: "Adicionar ao Carrinho" e depois "+" no stepper, esperando 3 a 5 s entre cliques. O primeiro clique pode abrir o modal de CEP.
+- Coordenadas são frágeis (dependem da viewport); localizar o botão pelo DOM é mais confiável. O botão "-" tem `svg[height="2"]`.
+- Para ler a quantidade com zoom, tire o mouse de cima do stepper.
+- Drawer: botão "Carrinho, N itens" no header (dá para clicar via JS). Em cada linha com input de quantidade, o último botão é o "+".
+- `/carrinho` não é o carrinho (vira busca). O carrinho completo, com "Resumo da compra", fica em `carrinho.mercado.carrefour.com.br/checkout/cart`.
+
+## Preços e estoque
+- Itens "Aprox." mostram preço por kg junto do preço da unidade; isso não é preço "de".
+- Desconto progressivo ("a partir de N unidades") só se aplica no carrinho ou aparece como preço do degrau no card.
+- Itens pesados podem ter limite de unidades por pedido, e o valor final varia com o peso.
+- "Indisponível para este endereço" tira o item do total: confira o total e o mínimo de frete grátis depois.
+- Produto pode sair do site entre execuções.
+
+## Login e checkout
+- Login: `www.carrefour.com.br/auth/start/navfood?returnUrl=...`.
+- O popup do login com Google pode abrir fora do navegador controlado: deixe a aba na tela de login para a pessoa clicar.
+- O checkout pede e-mail; horários de entrega só aparecem depois de login e endereço.
+
+## Cupons
+- O carrinho mostra quanto falta para o cupom do site; o campo de código fica no carrinho, em "Adicionar".
+- Cupons de sites externos costumam estar vencidos ou ter mínimo alto: confirme antes de recomendar.

@@ -51,7 +51,12 @@ A categoria existe só para organizar o repositório. Na instalação, cada skil
 |---|---|---|---|
 | `ac-personal-data-remover` | dev | private | 0.3.0 |
 | `ac-skills-manager` | dev | private | 0.1.0 |
+| `ac-plan-reviewer` | dev | private | 0.1.0 |
+| `ac-analise-fatura-cartao` | finance | private | 0.1.0 |
+| `ac-carteira-investidor10` | finance | private | 0.1.0 |
+| `ac-validador-recomendacoes-b3` | finance | private | 0.1.0 |
 | `ac-daily-tasks` | home | private | 0.1.0 |
+| `ac-compras-supermercado` | home | private | 0.1.0 |
 | `ac-gasometro-plano-de-corte` | home | private | 0.1.0 |
 | `ac-mooble-planner` | home | private | 0.1.0 |
 | `ac-ticket-buyer` | leisure | private | 0.1.0 |

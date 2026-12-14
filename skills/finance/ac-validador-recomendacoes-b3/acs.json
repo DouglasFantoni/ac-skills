@@ -1,0 +1,13 @@
+{
+  "variables": {
+    "AC_INVEST_DIR": {
+      "description": "Pasta de trabalho com ledger/ e relatorios/ das carteiras recomendadas",
+      "example": "~/investimentos-exemplo"
+    },
+    "AC_INVEST_REPO": {
+      "description": "Repositorio privado (dono/nome) onde ledger e relatorios sao versionados",
+      "example": "usuario-exemplo/investimentos-exemplo"
+    }
+  },
+  "env": {}
+}

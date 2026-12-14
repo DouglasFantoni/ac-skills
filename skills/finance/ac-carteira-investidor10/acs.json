@@ -1,0 +1,29 @@
+{
+  "variables": {
+    "AC_USER_NAME": {
+      "description": "Nome de quem é dono das carteiras",
+      "example": "Fulano"
+    },
+    "AC_INVEST_REPO": {
+      "description": "Repositório privado (dono/nome) com i10.py, analise.py, dados/ e ledger/",
+      "example": "usuario-exemplo/investimentos-exemplo"
+    },
+    "AC_I10_DIR_LOCAL": {
+      "description": "Pasta local do clone desse repositório no WSL",
+      "example": "~/investimentos-exemplo"
+    },
+    "AC_I10_SESSAO_DRIVE_ID": {
+      "description": "ID do arquivo i10-session.json no Google Drive",
+      "example": "ID_DO_ARQUIVO_EXEMPLO"
+    },
+    "AC_I10_DOC_EXPECTATIVA": {
+      "description": "URL do doc vivo de expectativa para 12 meses",
+      "example": "https://example.com/doc-expectativa"
+    }
+  },
+  "env": {
+    "I10_SESSION": {
+      "description": "Caminho do arquivo de sessão do Investidor 10 (padrão ~/.config/i10/session.json)"
+    }
+  }
+}

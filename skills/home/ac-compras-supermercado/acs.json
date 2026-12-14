@@ -1,0 +1,33 @@
+{
+  "variables": {
+    "AC_USER_NAME": {
+      "description": "Primeiro nome de quem usa a skill",
+      "example": "Fulano"
+    },
+    "AC_COMPRAS_PASTA": {
+      "description": "Caminho da pasta de dados de compras no PC",
+      "example": "~/compras-supermercado"
+    },
+    "AC_COMPRAS_CEP": {
+      "description": "CEP de entrega autorizado para montar o carrinho sem login",
+      "example": "00000-000"
+    },
+    "AC_COMPRAS_PARCEIRO": {
+      "description": "Nome de quem divide a lista e escolhe os próprios itens",
+      "example": "Ciclana"
+    },
+    "AC_COMPRAS_ESCOLHA_MANUAL": {
+      "description": "Categorias que nunca entram sozinhas no carrinho",
+      "example": "chocolate; vinho"
+    },
+    "AC_COMPRAS_PREFERENCIAS": {
+      "description": "Preferências de marca, quantidades e itens fixos da casa, em uma linha separada por ponto e vírgula",
+      "example": "arroz só Marca A; pão sempre na lista padrão, 6 unidades"
+    },
+    "AC_COMPRAS_ALEXA_MCP_DIR": {
+      "description": "Pasta do MCP alexa instalado localmente",
+      "example": "~/src/alexa-mcp"
+    }
+  },
+  "env": {}
+}
