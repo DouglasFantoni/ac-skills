@@ -87,7 +87,7 @@ itens:
     quantidade: 1         # em pacotes do tamanho alvo (o script converte se o pacote escolhido for de outro tamanho)
   - produto: leite_integral
     quantidade: 12
-  - produto: saco_lixo_50l   # estocáveis recorrentes também entram na padrão
+  - produto: papel_toalha   # estocáveis recorrentes também entram na padrão
     quantidade: 1
   - texto: pilha AA       # item avulso sem cadastro: usa regra_padrao e vira sugestão de cadastro
     quantidade: 1
@@ -112,7 +112,7 @@ Ordem de precedência:
    - Itens que não são de mercado (utensílios, louça, papelaria, itens pessoais) e itens muito antigos ficam de fora; só cite-os no relatório.
    - **Não** marque itens como concluídos nem apague nada da lista da Alexa por conta própria: o carrinho ainda não é compra. No fim, ofereça marcar como concluídos (`complete_items`) os itens que foram para o carrinho; só faça com confirmação.
    - **Itens que sobraram da compra anterior:** compare `createdDateTime` com a data da última execução em `execucoes/`. O que já estava na lista antes dela e foi para aquele carrinho provavelmente foi comprado e só não foi marcado. Não ponha no carrinho de novo; pergunte se pode marcar como concluído. O que ficou de fora da vez anterior (não achado, removido do carrinho) continua valendo.
-   - Aliases da Alexa: "saco pequeno", "saco plástico" e "saquinho" são saco de lixo 15L; "saco grande" é saco de lixo 50L. Para outros nomes ambíguos, pergunte e registre o alias aqui ou na base.
+   - Aliases da Alexa (apelidos que a casa usa para um produto) ficam na base pessoal ou nas preferências, nunca nesta skill. Nome ambíguo: pergunte e registre o alias na base.
    - Se `complete_items`/`update_item` derem `updateListItemV2 is not a function`, a correção local do alexa-mcp se perdeu: em `{{AC_COMPRAS_ALEXA_MCP_DIR}}/dist/index.js` troque por `updateListItem` com `completed: !!completed`; em `node_modules/alexa-remote2/alexa-remote.js` tire o espaço de `?version =`. Depois mate os processos `node` desse `dist/index.js`, que o Claude Desktop reinicia sozinho.
 5. **Refazer uma compra** ("faz o carrinho igual ao anterior", pedido cancelado ou não entregue): parta do carrinho atual, dos pedidos no site e do último relatório em `execucoes/`; reporte o que sumiu do site e o substituto.
 6. *(futuro)* outras fontes externas — Notion, Google Keep. Quando existirem, entram aqui.
@@ -140,7 +140,7 @@ Leia `provedores/<provedor>.md` antes de começar — ele guarda o que execuçõ
 
 Nunca remova do carrinho itens que não estão na lista — podem ter sido postos à mão. Exceção: quando {{AC_USER_NAME}} pedir para tirar.
 
-**Compra para várias semanas:** multiplique os frescos (frutas, frios) pelo número de semanas; não multiplique estocáveis que já cobrem o período (sacos de lixo, açúcar, maionese). Carnes e quantidades em dúvida vão para o relatório, sem dobrar. Avise que frescos para 14 dias podem passar do ponto.
+**Compra para várias semanas:** multiplique os frescos (frutas, frios) pelo número de semanas; não multiplique estocáveis que já cobrem o período (ex.: açúcar, papel-toalha). Carnes e quantidades em dúvida vão para o relatório, sem dobrar. Avise que frescos para 14 dias podem passar do ponto.
 
 **Ajustes depois do carrinho pronto** (tirar, trocar, aumentar): aplique no carrinho, releia linha a linha pelo nome (o mesmo produto pode ficar dividido em duas linhas e um clique errado desalinha), e leve para a base o que for preferência permanente. Quando for pedido "promoções" ou "sugestões", liste e só adicione o que for escolhido.
 

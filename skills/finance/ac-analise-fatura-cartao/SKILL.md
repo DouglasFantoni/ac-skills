@@ -1,6 +1,6 @@
 ---
 name: "ac-analise-fatura-cartao"
-description: "Analisa faturas de cartão de crédito (Bradesco ou texto bruto de PDF): categoriza gastos, foca em comida (delivery, mercado, restaurantes), padrão por dia da semana, assinaturas, parcelas, plano de corte e dashboard HTML. Use quando colarem ou anexarem uma fatura ou pedirem como reduzir gastos do cartão."
+description: "Analisa faturas de cartão de crédito (bancos com suporte: Bradesco; também aceita texto bruto de PDF): categoriza gastos, foca em comida (delivery, mercado, restaurantes), padrão por dia da semana, assinaturas, parcelas, plano de corte e dashboard HTML. Use quando colarem ou anexarem uma fatura ou pedirem como reduzir gastos do cartão."
 metadata:
   category: finance
   visibility: private

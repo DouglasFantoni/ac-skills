@@ -23,7 +23,7 @@ Lê e altera as carteiras no Investidor 10 por chamadas de API com a sessão do 
 
 ## Rodar na nuvem
 
-1. Anexar o repositório (`add_repo`: `read` para relatório, `push` para atualizar `dados/tetos.json`), clonar e `register_repo_root`.
+1. Anexar o repositório (`add_repo`: `push`, porque o relatório atualiza `dados/tetos.json`), clonar e `register_repo_root`.
 2. Ler o arquivo do Drive e gravar no caminho da sessão com permissão 600, sem imprimir.
 3. `python3 i10.py check` a partir da raiz do clone. Saída 3 ou `logado: false`: sessão expirada, avisar e encerrar.
 4. `python3 analise.py relatorio` e `python3 analise.py alertas` (saída 10 = há alertas).
@@ -72,7 +72,9 @@ Doc vivo: {{AC_I10_DOC_EXPECTATIVA}}. Atualizar o mesmo doc, não criar outro.
 
 ## Tarefa agendada
 
-"Relatório semanal da carteira (Investidor 10)": semanal, na nuvem, **somente leitura** (nunca `add`/`edit`/`rm`), terminando com o aviso de não recomendação.
+"Relatório semanal da carteira (Investidor 10)": semanal, na nuvem, **somente leitura na carteira** (nunca `add`/`edit`/`rm`), terminando com o aviso de não recomendação.
+
+A cada rodada, antes dos alertas, recalcular com o modelo abaixo o teto e o justo dos ativos em carteira, gravar em `dados/tetos.json` com a data e subir no repositório privado (só esse arquivo). Ativo que não der para recalcular mantém o valor anterior e a data antiga, e o relatório diz qual foi.
 
 Pedido que mude formato ou conteúdo do relatório vale para a skill **e** para o prompt da tarefa: atualizar os dois juntos.
 
@@ -88,7 +90,7 @@ Pedido que mude formato ou conteúdo do relatório vale para a skill **e** para 
 - Ações: teto = justo × 0,8 (Ke 10% real, margem de 20%).
 - FIIs: só teto (`fii.py`). Fundos de papel e de fundos sem relatório gerencial lido ficam provisórios e conservadores.
 - ETF: sem modelo; entra só nos alertas de peso e preço médio.
-- Ao validar um ativo, gravar `teto`, `justo` e `data` em `dados/tetos.json` e subir no repositório.
+- Ao validar um ativo e em cada relatório semanal, gravar `teto`, `justo` e `data` em `dados/tetos.json` e subir no repositório.
 - Scripts que consultam a CVM rodam em sequência, nunca em paralelo. Preço-alvo de casas nunca entra no modelo.
 
 ## Cruzamento com o consenso
