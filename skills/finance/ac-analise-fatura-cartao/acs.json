@@ -1,0 +1,9 @@
+{
+  "variables": {
+    "AC_FATURA_ESTABELECIMENTOS": {
+      "description": "Regras de categoria para estabelecimentos locais ou pessoais, no formato trecho=Categoria separado por ponto e vírgula",
+      "example": "mercado exemplo=Supermercado; padaria modelo=Alimentação/Restaurante"
+    }
+  },
+  "env": {}
+}
