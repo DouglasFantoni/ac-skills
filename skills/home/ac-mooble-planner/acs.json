@@ -1,0 +1,9 @@
+{
+  "variables": {
+    "AC_MOOBLE_PROJETOS_REAIS": {
+      "description": "Nomes dos projetos reais no Mooble Planner, que nunca servem de teste (separados por ponto e vírgula)",
+      "example": "Cozinha Exemplo; Escritório Exemplo"
+    }
+  },
+  "env": {}
+}
