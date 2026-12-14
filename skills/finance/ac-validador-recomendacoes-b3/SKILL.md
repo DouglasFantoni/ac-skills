@@ -57,7 +57,7 @@ Objetivo: pegar o que o mercado recomenda, medir quem realmente acerta e testar 
    - Evitar (armadilha de dividendo, tese em revisão crítica ou liquidez baixa).
    Se nenhum ativo cair em um grupo, escrever "nenhum" em vez de afrouxar o critério.
 7. **Relatório.** Fontes e datas no topo; quadro (ativo, casas, score, preço, justo, teto, viés, status da tese, DY modelo vs DY casas); grupos; placar das casas; "O que mudaria a conclusão" com o insumo que mais move o número; limitações (casas `n/d`, DY de quais casas entrou); aviso de não-recomendação.
-8. **Salvar** ledger, relatório e placar em `{{AC_INVEST_DIR}}` e sincronizar com o repositório privado.
+8. **Salvar** ledger, relatório e placar em `{{AC_INVEST_DIR}}` e sincronizar com o repositório privado. Para cada ativo validado, gravar `teto`, `justo` e `data` em `dados/tetos.json` (é de onde os alertas de `ac-carteira-investidor10` leem).
 
 ## Regras de dados
 - Cotação e liquidez: uma fonte por rodada, com data.

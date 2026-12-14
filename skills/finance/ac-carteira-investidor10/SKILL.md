@@ -58,7 +58,7 @@ Usar `equity_total` (quantidade × preço atual), **nunca `equity_brl`**, que j�
 3. **Por que está caindo:** todo ativo com ganho/perda negativo, com ativo, %, motivo e data da fonte. Pesquisar na web a cada rodada (não reaproveitar motivo antigo), com link, separando fato noticiado de interpretação. Sem causa encontrada: "sem causa específica identificada". Perda menor que 2% é oscilação, sem pesquisa.
 4. **Alertas, proventos por ano** (meses futuros são provisionados, não recebidos) **e ativos sem teto.**
 
-Compra = quantidade × preço médio. Ganho/perda é só preço; proventos em coluna própria. O consolidado soma **todas** as carteiras (inclusive as de dependentes), o que muda o peso de cada ativo: dizer isso e separar por carteira se pedido. Tabelas primeiro, uma linha de leitura por seção, sem repetir número.
+Compra = quantidade × preço médio. Ganho/perda é só preço; proventos em coluna própria. O consolidado soma **todas** as carteiras (inclusive as de outros titulares, se houver), o que muda o peso de cada ativo: dizer isso e separar por carteira se pedido. Tabelas primeiro, uma linha de leitura por seção, sem repetir número.
 
 ## Expectativa para 12 meses (em todo relatório)
 
@@ -72,7 +72,7 @@ Doc vivo: {{AC_I10_DOC_EXPECTATIVA}}. Atualizar o mesmo doc, não criar outro.
 
 ## Tarefa agendada
 
-"Relatório semanal da carteira (Investidor 10)": segunda de manhã, na nuvem, **somente leitura** (nunca `add`/`edit`/`rm`), terminando com o aviso de não recomendação.
+"Relatório semanal da carteira (Investidor 10)": semanal, na nuvem, **somente leitura** (nunca `add`/`edit`/`rm`), terminando com o aviso de não recomendação.
 
 Pedido que mude formato ou conteúdo do relatório vale para a skill **e** para o prompt da tarefa: atualizar os dois juntos.
 
@@ -104,7 +104,7 @@ Comparar os ativos da carteira com `ledger/AAAA-MM.csv`: quais saíram das carte
 ## Sessão: manter e renovar
 
 - Não precisa regravar o Drive a cada uso. Usar ao menos uma vez por mês.
-- Para trocar o arquivo no Drive: o conector não edita o conteúdo; criar um arquivo novo, apagar o antigo e atualizar o id configurado (`acs vars set`).
+- Para trocar o arquivo no Drive: o conector não edita o conteúdo; criar um arquivo novo, atualizar o id configurado (`acs vars set`), conferir que o novo funciona (`i10.py check`) e só então mandar o antigo para a lixeira, com confirmação.
 - Expirou: abrir um Chrome dedicado com `--user-data-dir=%LOCALAPPDATA%\i10-profile --remote-debugging-port=9222`; o usuário faz o login (a senha nunca passa pelo agente); ler os cookies por CDP (`Storage.getCookies`, domínio do Investidor 10), gravar a sessão, atualizar o Drive e **fechar o Chrome** (o Windows repassa a porta 9222 em todas as interfaces).
 - Não ler o banco de cookies do Chrome nem contornar o bloqueio de dados de cookie da ferramenta do navegador.
 

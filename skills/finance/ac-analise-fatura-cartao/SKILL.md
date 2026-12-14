@@ -45,6 +45,7 @@ Regras do usuário (têm prioridade): {{AC_FATURA_ESTABELECIMENTOS}}
 | Outros | o resto |
 
 - Parcela é uma marcação (flag), não substitui a categoria de conteúdo.
+- Trechos curtos (`bar`, `pet`, `vet`, `tim`, `iof`, `vivo`) casam só como palavra inteira: senão `pet` pega posto Petrobras e `bar` pega barbearia.
 - Teste as regras mais específicas antes das genéricas (ex.: `IFD*` de supermercado antes de delivery; "amazon prime" antes de "amazon").
 - Agrupe o mesmo lojista por trás de intermediários (`MP*`, `DL*`, `PG*`, `ASAAS*`).
 - **Ambíguos** (nome de pessoa física, marketplace que também vende mercado, sigla desconhecida): não force em comida. Liste com valor e peça confirmação, avisando que os números mudam. Ofereça guardar as respostas nas regras do usuário (`acs vars set`).
@@ -94,4 +95,4 @@ Base: comida **e** total geral, sem parcelas, assinaturas, IOF, telecom e pares 
 
 ## 8. Estilo
 
-Técnico e direto, no idioma do usuário (PT-BR/EN). Mostre dados e alavancas, sem julgamento moral. Saídas pontuais de lazer são escolha do casal: apresente o valor e o trade-off, não mande cortar.
+Técnico e direto, no idioma do usuário (PT-BR/EN). Mostre dados e alavancas, sem julgamento moral. Saídas pontuais de lazer são escolha de quem gasta: apresente o valor e o trade-off, não mande cortar.

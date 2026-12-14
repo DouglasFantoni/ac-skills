@@ -8,12 +8,13 @@ Entrada:
 {
   "produto": {                       # entrada do produtos.yaml (já convertida para JSON)
     "id": "arroz", "regra": "custo_beneficio",   # marca_fixa | menor_preco | custo_beneficio
-    "marcas_preferidas": ["Camil"], "marcas_bloqueadas": ["X"], "marcas_evitar": ["Y"],
+    "marcas_preferidas": ["Marca A"], "marcas_bloqueadas": ["X"], "marcas_evitar": ["Y"],
     "tamanho": "5kg",                # opcional: tamanho alvo do pacote
     "tolerancia_tamanho": 0.2,       # opcional (fração). default 0.2
-    "margem_marca": 0.15             # opcional: quanto a mais aceita pagar pela marca preferida
+    "margem_marca": 0.15,            # opcional: quanto a mais aceita pagar pela marca preferida
+    "substituir": true               # opcional: false = sem marca preferida elegível, não escolhe outra
   },
-  "candidatos": [{"sku": "1", "nome": "Arroz Camil Tipo 1 5kg", "marca": "Camil",
+  "candidatos": [{"sku": "1", "nome": "Arroz Marca A Tipo 1 5kg", "marca": "Marca A",
                    "preco": 27.9, "preco_de": 31.9, "disponivel": true,
                    "promo": "Leve 3 pague 2", "url": "..."}],
   "historico": [{"data": "2026-10-01", "preco_unit": 5.2}],   # opcional, mesmo produto
@@ -102,7 +103,14 @@ def preco_efetivo(c):
 
 
 def main():
-    raw = open(sys.argv[1]).read() if len(sys.argv) > 1 else sys.stdin.read()
+    # UTF-8 explícito: no Windows o padrão é cp1252 e corrompe acentos dos nomes
+    if len(sys.argv) > 1:
+        with open(sys.argv[1], encoding="utf-8-sig") as f:
+            raw = f.read()
+    else:
+        raw = sys.stdin.buffer.read().decode("utf-8-sig")
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
     e = json.loads(raw)
     prod = e["produto"]
     regra = prod.get("regra", "custo_beneficio")
@@ -183,6 +191,9 @@ def main():
         else:
             escolhido = mais_barato
             justificativa = "marca fixa, melhor preço/unidade" if regra == "marca_fixa" else "menor preço/unidade"
+    # substituir: false -> não troca a marca preferida por outra; só reporta
+    if escolhido and pref and prod.get("substituir") is False and not escolhido["eh_preferida"]:
+        escolhido, justificativa = None, "nenhuma marca preferida elegível e substituir: false"
 
     # alternativas que valem a pena (qualquer tamanho, mesma unidade base)
     alternativas = []
@@ -206,7 +217,14 @@ def main():
         alternativas.sort(key=lambda a: a["preco_unit"] or math.inf)
 
     # promoção real x histórico
-    hist = [h["preco_unit"] for h in e.get("historico", []) if h.get("preco_unit")]
+    hist = []
+    for h in e.get("historico", []):  # do CSV pode vir como texto ("5,20")
+        try:
+            v = _num(str(h.get("preco_unit") or "").strip())
+        except ValueError:
+            continue
+        if v > 0:
+            hist.append(v)
     analise_hist = None
     if escolhido and escolhido["preco_unit"] and len(hist) >= 2:
         med = statistics.median(hist)

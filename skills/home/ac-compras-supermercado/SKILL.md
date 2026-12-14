@@ -32,7 +32,7 @@ compras-supermercado/
 │   └── carrefour.md         # aprendizados do site (seletores, APIs, armadilhas)
 ├── execucoes/
 │   └── AAAA-MM-DD-HHMM-carrefour.md   # relatório de cada execução
-└── scripts/escolher.py      # algoritmo de escolha (ver Apêndice)
+└── scripts/escolher.py      # algoritmo de escolha (cópia de scripts/escolher.py desta skill)
 ```
 
 Localização: `{{AC_COMPRAS_PASTA}}`. Se as ferramentas `device_*` não alcançarem a pasta (ou o acesso for negado) e o PC for Windows, leia e grave direto pelo Windows-MCP (`PowerShell`); para editar arquivos, rode um script `node` curto, porque o `.Replace` do PowerShell já falhou silenciosamente. Se a pasta não estiver ali, procure nas pastas conectadas (`get_device_info` / `device_list_dir`) e peça acesso com `device_request_folder_access`. Se ainda não existe, crie a estrutura (com `produtos.yaml` e `listas/padrao.yaml` vazios no formato abaixo). Nunca entregue a pasta só como zip no chat: ela tem de existir no PC. Use `device_bash` quando existir; senão, `device_stage_files` para ler e `device_commit_files` para gravar. Se `scripts/escolher.py` faltar na pasta, copie o `scripts/escolher.py` desta skill. Se não houver como acessar o PC, trabalhe com uma cópia na conversa e entregue os arquivos atualizados no fim.
@@ -109,7 +109,7 @@ Ordem de precedência:
    - Se a ferramenta não existir ou `check_status` disser que não está autenticado, siga só com a lista padrão e ponha no topo do relatório que a lista da Alexa não foi lida e por quê. Se for preciso logar, rode `authenticate` e mande a URL para {{AC_USER_NAME}} abrir; não faça o login no lugar da pessoa.
    - Só contam itens pendentes. A API brasileira marca concluído como `itemStatus: "COMPLETE"` (o alexa-mcp foi corrigido localmente para isso). Se `list_items` devolver uma lista enorme com itens de meses atrás, o filtro quebrou de novo: use só itens com `version: 1` (nunca tocados) e avise no relatório.
    - **Escolha manual não entra no carrinho:** itens de {{AC_COMPRAS_PARCEIRO}} (qualquer item com esse nome ou que a base marque como dessa pessoa) e {{AC_COMPRAS_ESCOLHA_MANUAL}}. Liste-os em "Precisa da sua atenção" como "escolha manual". Se {{AC_USER_NAME}} pedir explicitamente um deles na conversa, o pedido vale.
-   - Itens que não são de mercado (utensílios, louça, papelaria, coisas pessoais das crianças) e itens muito antigos ficam de fora; só cite-os no relatório.
+   - Itens que não são de mercado (utensílios, louça, papelaria, itens pessoais) e itens muito antigos ficam de fora; só cite-os no relatório.
    - **Não** marque itens como concluídos nem apague nada da lista da Alexa por conta própria: o carrinho ainda não é compra. No fim, ofereça marcar como concluídos (`complete_items`) os itens que foram para o carrinho; só faça com confirmação.
    - **Itens que sobraram da compra anterior:** compare `createdDateTime` com a data da última execução em `execucoes/`. O que já estava na lista antes dela e foi para aquele carrinho provavelmente foi comprado e só não foi marcado. Não ponha no carrinho de novo; pergunte se pode marcar como concluído. O que ficou de fora da vez anterior (não achado, removido do carrinho) continua valendo.
    - Aliases da Alexa: "saco pequeno", "saco plástico" e "saquinho" são saco de lixo 15L; "saco grande" é saco de lixo 50L. Para outros nomes ambíguos, pergunte e registre o alias aqui ou na base.
@@ -136,7 +136,7 @@ Leia `provedores/<provedor>.md` antes de começar — ele guarda o que execuçõ
 3. **Escolher** rodando `scripts/escolher.py` com o produto (com `regra` e `margem_marca` já resolvidos a partir do `config` quando o produto não define), os candidatos filtrados, a quantidade da lista, as linhas do histórico desse produto (mesmo provedor) e os limiares do `config`. Ele normaliza preço por kg/L/un/folha/metro (inclusive "6x1L", "395g 2 Unidades", "24 rolos 30m"), aplica "leve N pague M", decide pela regra e devolve `quantidade_carrinho`, alternativas que valem a pena e análise contra o histórico.
 4. **Adicionar ao carrinho** com `quantidade_carrinho` devolvida pelo script (já convertida se o pacote escolhido tiver outro tamanho). Se o escolhido tem "leve N pague M" e a quantidade é menor que N, não aumente sozinho — reporte como oportunidade.
 5. **Validar**: releia o carrinho e confira sku + quantidade. Se o site juntou com item já existente, ajuste para que o total seja `max(já tinha, pedido)` — mesclar, não duplicar.
-6. Se não houve candidato elegível: com `substituir: false` ou `marca_fixa`, só reporte; caso contrário o script já terá caído para o melhor disponível e marcado `substituicao: true`.
+6. Se não houve candidato elegível: com `substituir: false` ou `marca_fixa`, o script devolve `escolhido: null` e você só reporta; caso contrário ele já terá caído para o melhor disponível e marcado `substituicao: true`.
 
 Nunca remova do carrinho itens que não estão na lista — podem ter sido postos à mão. Exceção: quando {{AC_USER_NAME}} pedir para tirar.
 
@@ -168,18 +168,18 @@ Formato do relatório:
 Lista: padrão (+ 2 itens avulsos) · Total do carrinho: R$ 000,00 · 38/40 itens
 
 ## ⚠️ Precisa da sua atenção
-- **Requeijão Itambé** (marca fixa) — sem estoque, não substituído.
-- **Pilha AA** — item sem cadastro; escolhi Duracell 4un. Sugestão de cadastro abaixo.
+- **Requeijão Marca C** (marca fixa) — sem estoque, não substituído.
+- **Pilha AA** — item sem cadastro; escolhi Marca D 4un. Sugestão de cadastro abaixo.
 - **Sabão em pó** — só havia marca da lista de evitar (Marca X); entrou no carrinho, confira.
 
 ## 🔁 Substituições
 | Item | Preferida | Escolhido | Por quê |
 |---|---|---|---|
-| Arroz 5kg | Camil (R$ 5,98/kg) | Carrefour (R$ 4,98/kg) | Camil 20% mais cara/kg |
+| Arroz 5kg | Marca A (R$ 5,98/kg) | Marca própria (R$ 4,98/kg) | Marca A 20% mais cara/kg |
 
 ## 💡 Vale a pena olhar
-- Arroz Tio João 1kg — R$ 3,66/kg com "leve 3 pague 2" (27% mais barato/kg que o escolhido)
-- Café Pilão 500g — 18% abaixo da mediana dos últimos meses: bom momento para estocar
+- Arroz Marca B 1kg — R$ 3,66/kg com "leve 3 pague 2" (27% mais barato/kg que o escolhido)
+- Azeite Marca E 500ml — 18% abaixo da mediana dos últimos meses: bom momento para estocar
 
 ## 📈 Preços fora do normal
 - Azeite +22% vs. mediana histórica
@@ -195,11 +195,11 @@ Mantenha "Precisa da sua atenção" no topo e enxuto: é o que se lê primeiro. 
 
 ## 6. Editar preferências
 
-Quando {{AC_USER_NAME}} disser coisas como "arroz só Camil", "pode trocar o sabão por qualquer um mais barato", "tira o Ypê da lista padrão", "nunca mais compra a marca X", traduza para a mudança no YAML, mostre o diff e grave. Feedback depois de uma execução ("essa troca do café foi ruim") é exatamente esse tipo de pedido — é como a base melhora.
+Quando {{AC_USER_NAME}} disser coisas como "arroz só Marca A", "pode trocar o sabão por qualquer um mais barato", "tira o detergente da lista padrão", "nunca mais compra a marca X", traduza para a mudança no YAML, mostre o diff e grave. Feedback depois de uma execução ("essa troca do café foi ruim") é exatamente esse tipo de pedido — é como a base melhora.
 
 ## 7. Execução agendada
 
-Pode rodar por tarefa agendada (ex.: toda sexta 18h). Se o formato do relatório ou o fluxo mudarem, atualize também a tarefa agendada. A tarefa precisa do computador de {{AC_USER_NAME}} (`requires_local_device: true`) porque usa o Chrome e a pasta de dados. O Chrome precisa estar aberto com a extensão; se não estiver, a execução registra a falha e avisa — não há o que fazer sem ele. Sem ninguém olhando: não pergunte nada, use a lista padrão, siga as regras e deixe tudo no relatório.
+Pode rodar por tarefa agendada (ex.: semanal). Se o formato do relatório ou o fluxo mudarem, atualize também a tarefa agendada. A tarefa precisa do computador de {{AC_USER_NAME}} (`requires_local_device: true`) porque usa o Chrome e a pasta de dados. O Chrome precisa estar aberto com a extensão; se não estiver, a execução registra a falha e avisa — não há o que fazer sem ele. Sem ninguém olhando: não pergunte nada, use a lista padrão, siga as regras e deixe tudo no relatório.
 
 ## 8. Fim da execução e aprendizado
 
