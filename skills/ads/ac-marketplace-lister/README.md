@@ -8,7 +8,7 @@ Skill que cadastra, edita, renova e remove anúncios no Facebook Marketplace e O
 - Variáveis declaradas em `acs.json` (nome, bairro, cidade e grupos do FB), definidas fora do repo com `acs vars set`.
 
 ## Arquivos
-- `SKILL.md`: regras fixas do usuário, fluxo, upload de fotos via `file_upload`, Facebook, OLX, renovação automática (verificação diária).
+- `SKILL.md`: regras fixas do usuário, fluxo, upload de fotos via `file_upload`, Facebook, OLX, renovação automática (7 dias após a publicação).
 - `scripts/fb-snippets.js`: trechos JS para colar no `javascript_tool` (descrição, conferência do formulário, leitura da lista, menu, confirmação de publicação).
 - `scripts/prepare_photos.py`: agrupa/comprime fotos em lotes ≤3,6 MB para o `file_upload`.
 
