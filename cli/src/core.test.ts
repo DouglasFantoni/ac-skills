@@ -11,7 +11,7 @@ import type { Lock } from './types.js';
 
 const NOTICE = '> **Fonte da verdade:** teste.';
 const skillMd = (name: string, category: string, extra = '') =>
-  `---\nname: ${name}\ndescription: Skill de teste.\nmetadata:\n  category: ${category}\n  visibility: private\n  version: 0.1.0\n---\n\n${NOTICE}\n\n# ${name}\n${extra}`;
+  `---\nname: ${name}\ndescription: Skill de teste.\nmetadata:\n  category: ${category}\n  version: 0.1.0\n---\n\n${NOTICE}\n\n# ${name}\n${extra}`;
 
 let tmp: string;
 let repo: string;
@@ -51,7 +51,7 @@ describe('discoverSkills', () => {
   it('aponta prefixo, categoria errada e falta do aviso', () => {
     const dir = join(repo, 'skills', 'dev', 'sem-prefixo');
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, 'SKILL.md'), '---\nname: sem-prefixo\ndescription: x\nmetadata:\n  category: home\n  visibility: private\n  version: 0.1.0\n---\n\n# x\n');
+    writeFileSync(join(dir, 'SKILL.md'), '---\nname: sem-prefixo\ndescription: x\nmetadata:\n  category: home\n  version: 0.1.0\n---\n\n# x\n');
     const bad = discoverSkills(repo).find((s) => s.name === 'sem-prefixo');
     expect(bad?.issues.join('|')).toMatch(/prefixo ac-/);
     expect(bad?.issues.join('|')).toMatch(/metadata.category/);

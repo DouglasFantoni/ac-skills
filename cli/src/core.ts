@@ -161,15 +161,15 @@ export function installSkill(ctx: Ctx, lock: Lock, skill: Skill, d: Dest): Resul
   const realDest = realPathLoose(d.dest);
   if (isInside(realDest, realPathLoose(ctx.repoRoot))) return res('error', 'o destino cai dentro do repositório ac-skills (talvez por symlink); recusado para não renderizar dados pessoais no repo');
   // destino dentro de um worktree git (projeto, ou ~/.claude em symlink para um repo de dotfiles):
-  // skill com dados pessoais (ou privada) fica ignorada pelo git e nunca sobre arquivos já versionados
+  // skill com dados pessoais (variáveis) fica ignorada pelo git e nunca sobre arquivos já versionados
   const worktree = gitWorktreeOf(dirname(realDest));
   const inRepo = isProject || worktree !== null;
-  const protect = inRepo && (skill.usesVariables || skill.visibility === 'private');
+  const protect = inRepo && skill.usesVariables;
   if (protect) {
     const root = worktree ?? d.projectRoot;
     const tracked = root ? trackedFiles(root, realDest) : [];
     if (tracked.length) {
-      return res('error', `há ${tracked.length} arquivo(s) versionado(s) no git em ${root ? relative(root, realDest) : d.dest}; remova do git (git rm -r --cached) antes de instalar aqui uma skill privada ou com dados pessoais`);
+      return res('error', `há ${tracked.length} arquivo(s) versionado(s) no git em ${root ? relative(root, realDest) : d.dest}; remova do git (git rm -r --cached) antes de instalar aqui uma skill com dados pessoais`);
     }
   }
   const srcHash = rendered.hash;

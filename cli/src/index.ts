@@ -298,7 +298,7 @@ async function main(): Promise<number> {
             targets.map((t) => `${t}${homes.length > 1 ? `@${h.label}` : ''}:${stateOf(lock, s, destFor(h, t, s.name), varsFor(projectMode ? projectRoot : null))}`),
           );
           const flag = s.issues.length ? '  [INVÁLIDA: rode acs validate]' : '';
-          console.log(`${s.name}  ${s.category}  v${s.version ?? '?'}  ${s.visibility ?? '?'}  ${states.join(' ')}${flag}`);
+          console.log(`${s.name}  ${s.category}  v${s.version ?? '?'}  ${states.join(' ')}${flag}`);
         }
         return 0;
       }
@@ -335,7 +335,7 @@ async function main(): Promise<number> {
             if (targets.includes('claude') && existsSync(join(targetDir(nativeHome, 'claude'), s.name))) {
               console.log(`\naviso: ${s.name} também está instalada globalmente. O Claude Code dá prioridade à skill pessoal sobre a de projeto, então a cópia do projeto pode ser ignorada.`);
             }
-            if (s.usesVariables || s.visibility === 'private') console.log(`aviso: ${s.name} contém dados pessoais ou é privada: a pasta ficou ignorada pelo git (.gitignore dentro da skill). Não use "git add -f".`);
+            if (s.usesVariables) console.log(`aviso: ${s.name} contém dados pessoais (variáveis): a pasta ficou ignorada pelo git (.gitignore dentro da skill). Não use "git add -f".`);
           }
         } else if (homes.length === 1 && homes[0]?.label === 'linux') console.log('\ndica: no WSL, use --home both para instalar também no Windows.');
         hintMissing(results);

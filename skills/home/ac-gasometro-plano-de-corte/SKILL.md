@@ -3,8 +3,7 @@ name: "ac-gasometro-plano-de-corte"
 description: "Monta planos de corte de MDF no site da Gasômetro Madeiras via Claude in Chrome: materiais, fitas, peças, otimização de chapas, comparação de cores e orçamento; também leva peças do Mooble para corte."
 metadata:
   category: home
-  visibility: private
-  version: 0.1.0
+  version: 0.1.1
 ---
 
 > **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/home/ac-gasometro-plano-de-corte/`). Nunca edite a cópia instalada no agente: altere no repo, commite e rode `acs update`.

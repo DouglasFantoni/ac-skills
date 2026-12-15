@@ -5,7 +5,7 @@ import { readManifest } from './manifest.js';
 import { listFiles } from './hash.js';
 import { buildSkillFiles } from './render.js';
 import { SECRET_PREFIX } from './vars.js';
-import type { Skill, Visibility } from './types.js';
+import type { Skill } from './types.js';
 
 export const NAME_RE = /^ac-[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const SEMVER_RE = /^\d+\.\d+\.\d+$/;
@@ -27,7 +27,7 @@ function readSkill(dir: string, category: string, folder: string): Skill {
   const issues: string[] = [];
   const warnings: string[] = [];
   const manifest = readManifest(dir);
-  const skill: Skill = { name: folder, category, dir, description: '', version: null, visibility: null, issues, warnings, manifest, usesVariables: false };
+  const skill: Skill = { name: folder, category, dir, description: '', version: null, issues, warnings, manifest, usesVariables: false };
   const file = join(dir, 'SKILL.md');
   if (!existsSync(file)) {
     issues.push('SKILL.md ausente');
@@ -50,8 +50,6 @@ function readSkill(dir: string, category: string, folder: string): Skill {
   const metaRaw = fm.metadata;
   const meta: Record<string, string> = typeof metaRaw === 'object' && metaRaw !== null ? metaRaw : {};
   if (meta.category !== category) issues.push(`metadata.category ("${meta.category ?? ''}") diferente da pasta ("${category}")`);
-  if (meta.visibility === 'private' || meta.visibility === 'public') skill.visibility = meta.visibility as Visibility;
-  else issues.push('metadata.visibility deve ser private ou public');
   if (meta.version && SEMVER_RE.test(meta.version)) skill.version = meta.version;
   else issues.push('metadata.version deve ser semver (x.y.z)');
 

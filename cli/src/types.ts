@@ -1,7 +1,6 @@
 export type TargetId = 'claude' | 'cursor' | 'codex';
 export type HomeLabel = 'linux' | 'windows' | 'native' | 'project';
 export type Scope = 'global' | 'project';
-export type Visibility = 'private' | 'public';
 
 export interface Home {
   label: HomeLabel;
@@ -16,7 +15,6 @@ export interface Skill {
   dir: string;
   description: string;
   version: string | null;
-  visibility: Visibility | null;
   issues: string[];
   warnings: string[];
   manifest: Manifest;

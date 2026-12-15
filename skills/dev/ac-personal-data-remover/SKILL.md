@@ -3,8 +3,7 @@ name: ac-personal-data-remover
 description: Audita skills, pastas ou repositórios atrás de dados pessoais e segredos (conteúdo, nomes de arquivo, placeholders, .gitignore, histórico do git) e conduz a correção item a item — variável {{AC_*}} com valor fora do repo, env var + rotação, generalizar, remover ou ignorar. Use antes de commitar ou publicar skills, ao migrar uma skill para o repo ac-skills, ou quando o usuário pedir para auditar, limpar, sanitizar ou tirar dados pessoais.
 metadata:
   category: dev
-  visibility: private
-  version: 0.3.3
+  version: 0.3.4
 ---
 
 > **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/dev/ac-personal-data-remover/`). Nunca edite a cópia instalada no agente: altere no repo, commite e rode `acs update`.

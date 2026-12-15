@@ -16,18 +16,18 @@ import { loadVars, resolveVars, setVar, unsetVar } from './vars.js';
 import { declaredNames, missingFor, varsReport, varsTemplate } from './varscmd.js';
 
 const NOTICE = '> **Fonte da verdade:** teste.';
-const skillMd = (name: string, vis = 'private', extra = '') =>
-  `---\nname: ${name}\ndescription: Skill de teste.\nmetadata:\n  category: dev\n  visibility: ${vis}\n  version: 0.1.0\n---\n\n${NOTICE}\n\n# ${name}\n${extra}`;
+const skillMd = (name: string, extra = '') =>
+  `---\nname: ${name}\ndescription: Skill de teste.\nmetadata:\n  category: dev\n  version: 0.1.0\n---\n\n${NOTICE}\n\n# ${name}\n${extra}`;
 
 let tmp: string;
 let repo: string;
 let state: string;
 const saved: Record<string, string | undefined> = {};
 
-function mkSkill(name: string, opts: { body?: string; manifest?: unknown; vis?: string } = {}): string {
+function mkSkill(name: string, opts: { body?: string; manifest?: unknown } = {}): string {
   const dir = join(repo, 'skills', 'dev', name);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'SKILL.md'), skillMd(name, opts.vis ?? 'private', opts.body ?? ''));
+  writeFileSync(join(dir, 'SKILL.md'), skillMd(name, opts.body ?? ''));
   if (opts.manifest !== undefined) writeFileSync(join(dir, 'acs.json'), typeof opts.manifest === 'string' ? opts.manifest : JSON.stringify(opts.manifest));
   return dir;
 }
@@ -248,8 +248,8 @@ describe('--project', () => {
     expect(updateInstalled(c, lock, discoverSkills(repo), { scope: 'global', projectRoot: null })).toHaveLength(0);
   });
 
-  it('skill sem variáveis e pública não ganha .gitignore (pode ser commitada)', () => {
-    mkSkill('ac-pub', { vis: 'public', body: 'sem variaveis\n' });
+  it('skill sem variáveis não ganha .gitignore (pode ser commitada)', () => {
+    mkSkill('ac-pub', { body: 'sem variaveis\n' });
     const proj = mkProject('projC');
     installSkill(ctxFor(), { version: 2, installs: [] }, discoverSkills(repo)[0]!, d(proj, 'ac-pub'));
     expect(existsSync(join(dest(proj, 'ac-pub'), '.gitignore'))).toBe(false);

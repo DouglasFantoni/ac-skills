@@ -27,7 +27,6 @@ name: ac-revisor-de-pr
 description: quando usar
 metadata:
   category: dev
-  visibility: private
   version: 0.1.0
 ---
 > **Fonte da verdade:** esta peça vive no repositório `ac-skills`. Altere lá, commite e rode `acs update`.

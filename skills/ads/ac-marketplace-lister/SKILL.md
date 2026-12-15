@@ -3,8 +3,7 @@ name: "ac-marketplace-lister"
 description: "Cadastra, edita preço/descrição e renova anúncios no Facebook Marketplace e OLX via Claude in Chrome (PT-BR). Use para anunciar, republicar, renovar ou editar itens à venda."
 metadata:
   category: ads
-  visibility: private
-  version: 0.1.1
+  version: 0.1.2
 ---
 
 > **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/ads/ac-marketplace-lister/`). Nunca edite a cópia instalada no agente: altere no repo, commite e rode `acs update`.
