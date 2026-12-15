@@ -1,6 +1,14 @@
 # ac-skills
 
-Skills de agentes de IA (Claude, Cursor e Codex) da AffinityCode, versionadas e organizadas por categoria. Toda skill do repositório usa o prefixo `ac-`.
+[![CI](https://github.com/DouglasFantoni/ac-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/DouglasFantoni/ac-skills/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/DouglasFantoni/ac-skills/actions/workflows/codeql.yml/badge.svg)](https://github.com/DouglasFantoni/ac-skills/actions/workflows/codeql.yml)
+[![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
+
+Skills de agentes de IA (Claude, Cursor e Codex) da AffinityCode, versionadas e organizadas por categoria, mais o instalador `acs`. Toda skill do repositório usa o prefixo `ac-`.
+
+Projeto pessoal, público como referência e para quem quiser aproveitar. Nenhum dado pessoal vive aqui: as skills usam variáveis `{{AC_*}}` que cada pessoa preenche no próprio computador (veja [Variáveis](#variáveis-dados-pessoais-fora-do-repo)).
+
+**Começando:** clone o repo, rode `cd cli && pnpm install && pnpm build` e depois `node cli/dist/index.js install ac-ticket-buyer` (troque pela skill que quiser). Detalhes em [Instalador](#instalador-acs).
 
 ## Fonte da verdade
 
@@ -117,13 +125,15 @@ O repo guarda só placeholders `{{AC_NOME}}`. Cada skill declara o que usa em `a
 2. Primeira skill migrada como teste: `ac-ticket-buyer` (feito)
 3. CLI `acs`: `install`, `update`, `remove`, `list`, `validate`, `where`, modo cópia, WSL2 e Windows, lockfile com hash (feito)
 4. `pack` (zip para upload no Claude.ai), `doctor`, `diff` entre repo e cópia instalada, check de CI (`validate` + `scan` + `cmp` do `tm-buy.js`)
-5. Migração das demais skills; auditoria de histórico antes de tornar público
+5. Migração das demais skills; auditoria de histórico antes de tornar público (feito)
 6. Variáveis declaradas, camadas global/projeto, `--project` e `ac-skills-manager` (feito)
 7. Além de skills: subagentes e rules (proposta em `docs/features/agents-and-rules.md`; hooks ficam de fora por enquanto)
 
-## Contribuindo (você mesmo, no futuro)
+## Contribuindo
 
-Veja `AGENTS.md` e `docs/conventions.md`. Depois de clonar, ative o hook: `git config core.hooksPath .githooks`.
+Issues e PRs são bem-vindos, sem garantia de merge: é um projeto pessoal. Veja `AGENTS.md`, `docs/conventions.md` e o template de PR. Depois de clonar, ative o hook: `git config core.hooksPath .githooks`.
+
+Vulnerabilidade ou dado pessoal exposto: veja [SECURITY.md](SECURITY.md) (não abra issue pública).
 
 ## CI/CD
 

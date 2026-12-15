@@ -7,7 +7,7 @@ Tudo roda no GitHub Actions. Quase todos os gates rodam local com `sh scripts/ch
 | Arquivo | Quando | O que faz |
 |---|---|---|
 | `pr-title.yml` | PR (inclui edição do título) | título em Conventional Commits |
-| `ci.yml` | push em `main`, PR, merge queue | versões das skills, testes (Linux, Windows, macOS x Node 22/24), segurança e privacidade, auditoria de dependências, lint de workflows/shell, job agregador `CI ok` |
+| `ci.yml` | push em `main`, PR, merge queue | versões das skills, testes (Linux e Windows x Node 22/24; macOS informativo, fora do `CI ok`), segurança e privacidade, auditoria de dependências, lint de workflows/shell, job agregador `CI ok` |
 | `codeql.yml` | push, PR, semanal | CodeQL (JS/TS e Actions). Só roda com o repo público; privado fica "skipped" |
 | `release.yml` | tag `vX.Y.Z` | confere tag x `cli/package.json`, build, testes, tarball do `acs` + `SHA256SUMS` + atestado de procedência |
 | `maintenance.yml` | segunda-feira | auditoria completa, gitleaks no histórico, dependências desatualizadas |
@@ -30,7 +30,7 @@ Tudo roda no GitHub Actions. Quase todos os gates rodam local com `sh scripts/ch
 
 ## Branch protection (configurar no GitHub; não dá para versionar)
 
-Em Settings > Branches > regra para `main`:
+Já aplicada na `main` (PR obrigatório, check `CI ok`, histórico linear, sem force push nem deleção). Em Settings > Branches, a regra é:
 
 1. Require a pull request before merging (1 aprovação se houver mais gente; sozinho, pode ficar 0).
 2. Require status checks: **`CI ok`** (basta ele; cobre a matriz inteira). Marque "up to date before merging".
@@ -38,7 +38,7 @@ Em Settings > Branches > regra para `main`:
 4. Não ative "Require review from Code Owners" com um único dono: o autor não aprova o próprio PR.
 5. Se usar merge queue, o `ci.yml` já escuta `merge_group`.
 
-Em Settings > Code security: ative secret scanning, push protection e Dependabot alerts.
+Em Settings > Code security: secret scanning, push protection e Dependabot alerts (ativos). A tag `v*` fica protegida por ruleset e o environment `release` existe, restrito a tags `v*`.
 
 ## Release
 
