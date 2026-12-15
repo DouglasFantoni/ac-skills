@@ -34,7 +34,7 @@ Base de teste: <descrição genérica dos registros usados, sem dados pessoais>.
 ...
 
 ## Observações
-- Dados pessoais nos HTMLs: sim/não. Tokens em campos ocultos: sim/não.
+- Dados pessoais nos HTMLs: sim/não (CPF/CNPJ/e-mail/JWT mascarados por padrão; `raw:true` desliga). Tokens ocultos redigidos: sim/não.
 - CSS/JS apontam para caminhos do site: offline abrem sem estilo.
 - Não mapeado: <o que ficou de fora e por quê>
 ```

@@ -3,21 +3,23 @@
  * Cole o arquivo inteiro como `text`. Em navegação de página inteira o contexto morre: injete de novo.
  * Tudo vive em window.__acs. Nada sai da página por conta própria: o HTML vai para Downloads (blob).
  * Valores de campos NUNCA são devolvidos (só tamanho); textos passam por máscara de CPF/CNPJ/e-mail/JWT.
+ * O HTML salvo sai com value de input hidden longo, meta csrf/token e nonce redigidos e CPF/CNPJ/e-mail/JWT mascarados.
+ * Para capturar sem redigir, passe {raw:true} em save/saveWhenReady/sweep (só em teste, sem dado real).
  * Página pequena de verdade? Passe {minBytes: 0} em ready/saveWhenReady.
  */
 (() => {
   if (window.__acs && window.__acs.v === 1) return 'acs já carregado';
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // Ações que efetivam algo: o helper se recusa a clicar (allowRisky exige decisão explícita do usuário).
-  const DENY = /(conclu|finaliz|enviar|envio|submit|pagar|pagamento|confirmar|excluir|apagar|deletar|remover|emitir|assinar|transmitir|comprar|checkout|retificar)/i;
-  const mask = (s) =>
+  // Inclui salvar/cancelar/gravar (mudam o estado do fluxo) e os equivalentes em inglês.
+  const DENY = /(conclu|finaliz|enviar|envio|submit|pagar|pagamento|confirmar|excluir|apagar|deletar|remover|emitir|assinar|transmitir|comprar|checkout|retificar|salvar|gravar|cancelar|aprovar|autorizar|protocolar|registrar|cadastrar|solicitar|contratar|aceitar)|\b(send|delete|remove|pay|purchase|buy|confirm|sign|cancel|save|finish|accept|place order)\b/i;
+  const maskPii = (s) =>
     String(s == null ? '' : s)
-      .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, '<CPF>')
-      .replace(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, '<CNPJ>')
+      .replace(/(?<!\d)\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)/g, '<CPF>')
+      .replace(/(?<!\d)\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}(?!\d)/g, '<CNPJ>')
       .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '<EMAIL>')
-      .replace(/eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}/g, '<JWT>')
-      .replace(/\s+/g, ' ')
-      .trim();
+      .replace(/eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}/g, '<JWT>');
+  const mask = (s) => maskPii(s).replace(/\s+/g, ' ').trim();
   const vis = (e) => !!(e && (e.offsetParent || (e.getClientRects && e.getClientRects().length)));
   const slug = (s) =>
     mask(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 50) || 'x';
@@ -32,10 +34,24 @@
     if (!t && e.parentElement) t = e.parentElement.innerText || '';
     return mask(t).slice(0, 140);
   };
+  // Só uma linha curta que seja o aviso ("Carregando...", "Aguarde um momento") conta; "aguarde 5 dias" no texto da página não.
+  const LOADING_LINE = /^\W*(carregando|loading|aguarde|processando)(\s+\S+){0,2}[\s.…]*$/i;
+  const isLoadingText = (txt) => String(txt || '').split('\n').some((l) => LOADING_LINE.test(l.trim()));
   const loading = () =>
-    /carregando|loading|aguarde|processando/i.test(document.body.innerText || '') ||
-    [...document.querySelectorAll('.spinner,.loading,.loader,[aria-busy="true"]')].some(vis);
+    isLoadingText(document.body.innerText) ||
+    [...document.querySelectorAll('.spinner,.loading,.loader,[aria-busy="true"],[role=progressbar]')].some(vis);
   const html = () => document.documentElement.outerHTML;
+
+  // HTML para salvar: cópia do DOM com tokens redigidos e dados pessoais mascarados (a menos que {raw:true}).
+  function serialize(opts) {
+    const o = Object.assign({ raw: false }, opts);
+    if (o.raw) return html();
+    const root = document.documentElement.cloneNode(true);
+    root.querySelectorAll('input[type=hidden]').forEach((e) => { if ((e.getAttribute('value') || '').length >= 16) e.setAttribute('value', '[REDACTED]'); });
+    root.querySelectorAll('meta[name*="csrf" i],meta[name*="token" i],meta[name*="nonce" i]').forEach((e) => e.setAttribute('content', '[REDACTED]'));
+    root.querySelectorAll('[nonce]').forEach((e) => e.setAttribute('nonce', '[REDACTED]'));
+    return maskPii(root.outerHTML);
+  }
 
   // Espera sumir "Carregando" e o tamanho do HTML estabilizar. Página vazia (poucos KB) = capturou cedo demais.
   async function ready(opts) {
@@ -51,17 +67,20 @@
     return { ok: false, bytes: html().length, aviso: 'timeout: página pode estar incompleta' };
   }
 
-  function save(name) {
-    const body = '<!DOCTYPE html>\n<!-- captured ' + location.origin + location.pathname + ' ' + new Date().toISOString() + ' -->\n' + html();
+  function save(name, opts) {
+    const o = Object.assign({ raw: false }, opts);
+    const body = '<!DOCTYPE html>\n<!-- captured ' + location.origin + location.pathname + ' ' + new Date().toISOString() + ' -->\n' + serialize(o);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([body], { type: 'text/html' }));
+    const url = URL.createObjectURL(new Blob([body], { type: 'text/html' }));
+    a.href = url;
     a.download = name.endsWith('.html') ? name : name + '.html';
     document.body.appendChild(a); a.click(); a.remove();
-    return { name: a.download, bytes: body.length };
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return { name: a.download, bytes: body.length, redacted: !o.raw };
   }
   async function saveWhenReady(name, opts) {
     const r = await ready(opts);
-    return Object.assign(save(name), { ready: r.ok });
+    return Object.assign(save(name, opts), { ready: r.ok });
   }
 
   function inventory() {
@@ -69,7 +88,7 @@
       .filter((e) => e.type !== 'hidden')
       .map((e) => {
         const f = { tag: e.tagName.toLowerCase(), type: e.type, visible: vis(e), label: labelOf(e) };
-        if (e.id && e.id.length < 70 && !/^[A-Za-z0-9+/=_-]{40,}$/.test(e.id)) f.id = e.id; // ids ofuscados não ajudam
+        if (e.id && e.id.length < 70 && !/^[A-Za-z0-9+/=_-]{40,}$/.test(e.id)) f.id = mask(e.id); // ids ofuscados não ajudam
         if (e.required || e.getAttribute('aria-required') === 'true' || /\*\s*$/.test(f.label)) f.required = true;
         if (e.type === 'radio' || e.type === 'checkbox') f.checked = e.checked;
         else if (e.tagName === 'SELECT') f.options = [...e.options].slice(0, 80).map((o) => mask(o.value + '|' + o.text));
@@ -133,29 +152,35 @@
       els.forEach((e, i) => {
         const was = e.checked;
         items.push({
-          i, label: labelOf(e),
+          i, label: labelOf(e), wasChecked: was,
           apply: () => { if (kind !== 'checkbox' || !e.checked) e.click(); },
           restore: () => { if (kind === 'checkbox') { if (e.checked !== was) e.click(); } else if (initial && !initial.checked) initial.click(); },
         });
       });
     }
     const out = [];
+    // Mudar opção pode disparar envio/navegação em portais antigos: se a URL mudar, interrompe e avisa.
+    const startUrl = location.href;
+    const moved = () => location.href !== startUrl;
     for (const it of items) {
+      if (moved()) { out.push({ aviso: 'URL mudou durante a varredura (' + mask(location.origin + location.pathname) + '); interrompi sem restaurar. Confira o estado do fluxo.' }); break; }
       const before = visibleLabels();
       it.apply();
       await sleep(o.settle);
       const r = await ready({ max: 15000 });
       const after = visibleLabels();
       const name = o.prefix + '_' + String(it.i).padStart(2, '0') + '_' + slug(it.label);
-      const saved = save(name);
+      const saved = save(name, o);
       out.push({ i: it.i, opcao: it.label, arquivo: saved.name, bytes: saved.bytes, ready: r.ok, novosCampos: [...after].filter((x) => !before.has(x)), sumiram: [...before].filter((x) => !after.has(x)) });
       await sleep(900); // evita bloqueio de downloads múltiplos
+      if (moved()) { out.push({ aviso: 'URL mudou ao aplicar "' + it.label + '" (' + mask(location.origin + location.pathname) + '); interrompi sem restaurar. Confira o estado do fluxo.' }); break; }
       it.restore();
       await sleep(600);
     }
+    if (kind === 'radio' && !items.some((x) => x.wasChecked)) out.push({ aviso: 'nenhum radio vinha marcado: o último testado continua marcado (radio não desmarca).' });
     return out;
   }
 
-  window.__acs = { v: 1, sleep, mask, vis, ready, save, saveWhenReady, inventory, set, click, sweep, DENY };
+  window.__acs = { v: 1, sleep, mask, maskPii, vis, ready, serialize, save, saveWhenReady, inventory, set, click, sweep, isLoadingText, DENY };
   return 'acs carregado';
 })();

@@ -35,8 +35,8 @@ Repita em cada tela nova e em cada variação:
 2. **Injetar** o helper (`scripts/capture-helper.js`, arquivo inteiro como `text` do `javascript_tool`). Navegação de página inteira apaga o helper: injete de novo.
 3. **Esperar**: `await __acs.ready()` espera o "Carregando" sumir e o tamanho do HTML estabilizar.
 4. **Inventariar**: `__acs.inventory()` devolve campos (rótulo, obrigatório, opções de select, marcado), botões (com sinal de risco), modais, títulos. Não devolve valores digitados.
-5. **Salvar**: `await __acs.saveWhenReady('NN_etapa_variante')` grava o HTML (`outerHTML`) em Downloads.
-6. **Varrer variações**: `await __acs.sweep('radio' | 'checkbox' | 'select', {prefix:'NN_nome', select?})` aplica cada opção, espera, salva um HTML por opção, informa **campos que apareceram ou sumiram** e restaura o estado. Mudou data, valor ou modo? Salve de novo.
+5. **Salvar**: `await __acs.saveWhenReady('NN_etapa_variante')` grava o HTML em Downloads. Por padrão sai **redigido**: `value` longo de input hidden, meta csrf/token e nonce viram `[REDACTED]`, e CPF/CNPJ/e-mail/JWT viram `<CPF>`, `<CNPJ>`, `<EMAIL>`, `<JWT>`. `{raw:true}` desliga isso (só com dado de teste).
+6. **Varrer variações**: `await __acs.sweep('radio' | 'checkbox' | 'select', {prefix:'NN_nome', select?})` aplica cada opção, espera, salva um HTML por opção, informa **campos que apareceram ou sumiram** e restaura o estado. Se a URL mudar no meio (opção que envia ou navega), ele **para** e avisa; em portal que envia ao mudar a opção, não varra: teste a opção a mão e pergunte. Mudou data, valor ou modo? Salve de novo.
 7. **Anotar** as regras observadas no `REGRAS_E_DESCOBERTAS.md` (ver checklist em `references/modelos.md`).
 8. **Avançar** só por botões de navegação. Diga ao usuário, em uma linha, em que tela está e o que descobriu.
 
@@ -61,10 +61,12 @@ Além do HTML, procure e registre, com marca **[observado]**, **[inferido]** ou 
 - O estado do fluxo pode ficar **na sessão**: ao terminar, avise o usuário se sobrou fluxo em andamento (não envie nada).
 - A sessão pode mudar de perfil/módulo sozinha: reconfirme o cabeçalho de tempos em tempos.
 - Campos escondidos (`display:none`) vêm no HTML: por isso a varredura de variações é essencial.
+- O HTML salvo é o do documento principal: conteúdo de `iframe` e de shadow DOM fechado **não** vem. Se a tela estiver num iframe, abra o endereço dele ou registre a lacuna em "não mapeado".
+- "Carregando" só conta como espera se for uma linha curta de aviso; se a página nunca estabilizar, `ready()` devolve `ok:false` depois do timeout e a captura sai mesmo assim: confira o tamanho.
 
 ## Entrega
 1. Monte a pasta `<site>-mapa/`: HTMLs (sem duplicatas incompletas), `INDEX.md`, `REGRAS_E_DESCOBERTAS.md` (modelos em `references/modelos.md`). Compacte em `.zip` e envie com `SendUserFile`.
-2. **Dados pessoais**: capturas de contas reais contêm nome, CPF/CNPJ, e-mail e tokens em campos ocultos. Antes de compartilhar, rode a skill `ac-personal-data-remover` (`audit`) na pasta e trate os achados. **Nunca** commite as capturas em repositório.
+2. **Dados pessoais**: o helper já redige tokens ocultos e mascara CPF/CNPJ/e-mail/JWT, mas **nomes, endereços, valores e outros textos reais continuam** nas capturas de contas reais. Antes de compartilhar, rode a skill `ac-personal-data-remover` (`audit`) na pasta e trate os achados. **Nunca** commite as capturas em repositório.
 3. Resuma ao usuário: telas e variações mapeadas, as 3 a 5 regras mais importantes, o que ficou de fora, e o que sobrou em andamento no site.
 
 ## Quando o site não é um wizard
