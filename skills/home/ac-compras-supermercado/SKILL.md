@@ -3,8 +3,7 @@ name: "ac-compras-supermercado"
 description: "Monta o carrinho de supermercado no Carrefour (iFood no futuro) a partir da lista padrão, de uma lista dada ou da lista da Alexa, seguindo a base de preferências (marca fixa, menor preço, custo-benefício), e gera relatório. Use para fazer as compras do mercado, refazer um carrinho ou ajustar preferências. Nunca finaliza a compra."
 metadata:
   category: home
-  visibility: private
-  version: 0.1.0
+  version: 0.1.1
 ---
 
 > **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/home/ac-compras-supermercado/`). Nunca edite a cópia instalada no agente: altere no repo, commite e rode `acs update`.

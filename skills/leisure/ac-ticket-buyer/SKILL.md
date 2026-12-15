@@ -3,8 +3,7 @@ name: ac-ticket-buyer
 description: Acompanha fila virtual (Queue-it, sala de espera) e venda de ingressos e adianta a compra até a tela de PAGAMENTO via Claude in Chrome, com alarme no Windows. Ticketmaster BR mapeado. Use para pré-venda, abertura de venda, fila, novas datas. NÃO paga, não digita cartão/senha/CPF.
 metadata:
   category: leisure
-  visibility: private
-  version: 0.1.1
+  version: 0.1.2
 ---
 
 > **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/leisure/ac-ticket-buyer/`). Nunca edite a cópia instalada no agente: altere no repo, commite e rode `acs update`.

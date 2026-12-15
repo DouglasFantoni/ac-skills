@@ -10,8 +10,7 @@ description: >
   formal report. Always technical domain.
 metadata:
   category: dev
-  visibility: private
-  version: 0.1.0
+  version: 0.1.1
 ---
 
 > **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/dev/ac-plan-reviewer/`). Nunca edite a cópia instalada no agente: altere no repo, commite e rode `acs update`.

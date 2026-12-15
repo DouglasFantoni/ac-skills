@@ -15,8 +15,8 @@ import { invalidValue, loadVars, resolveVars, setVar } from './vars.js';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CLI = resolve(HERE, '..', 'dist', 'index.js');
 const NOTICE = '> **Fonte da verdade:** teste.';
-const skillMd = (name: string, body = '', vis = 'private') =>
-  `---\nname: ${name}\ndescription: Skill de teste.\nmetadata:\n  category: dev\n  visibility: ${vis}\n  version: 0.1.0\n---\n\n${NOTICE}\n\n# ${name}\n${body}`;
+const skillMd = (name: string, body = '') =>
+  `---\nname: ${name}\ndescription: Skill de teste.\nmetadata:\n  category: dev\n  version: 0.1.0\n---\n\n${NOTICE}\n\n# ${name}\n${body}`;
 const SYMLINKS = process.platform !== 'win32'; // symlink no Windows exige privilégio: o cenário é coberto no Linux/macOS
 const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 
@@ -26,10 +26,10 @@ let state: string;
 let home: string;
 const saved: Record<string, string | undefined> = {};
 
-function mkSkill(name: string, body = '', vars: string[] = [], vis = 'private'): void {
+function mkSkill(name: string, body = '', vars: string[] = []): void {
   const dir = join(repo, 'skills', 'dev', name);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'SKILL.md'), skillMd(name, body, vis));
+  writeFileSync(join(dir, 'SKILL.md'), skillMd(name, body));
   if (vars.length) writeFileSync(join(dir, 'acs.json'), JSON.stringify({ variables: Object.fromEntries(vars.map((v) => [v, { description: `d ${v}`, example: 'falso' }])) }));
 }
 const mkRepoDir = (name: string): string => {

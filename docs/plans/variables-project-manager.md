@@ -12,7 +12,6 @@ Decisões já tomadas com o dono do repo (09/12/2026): repo é a fonte da verdad
 ```yaml
 metadata:
   category: dev
-  visibility: private
   version: 0.2.0
   variables:
     AC_FULL_NAME:
@@ -105,8 +104,8 @@ Implementado conforme abaixo (substitui o que o texto acima diz de diferente):
 - **Declaração em `acs.json`** (JSON puro na raiz da skill), não no frontmatter YAML: evita estender o parser e o risco de `metadata` aninhado ser recusado por validadores da especificação de skills. Campo `required` removido: toda variável declarada é obrigatória.
 - **Precedência: projeto > ambiente > global.** Do ambiente só entram nomes declarados por alguma skill; nunca `AC_SECRET_*` nem `AC_SKILLS_*`.
 - **Valores resolvidos por entrada do lock** (`projectRoot` da entrada), não por um conjunto único de valores do processo: um `update` disparado de outro diretório não mistura projetos.
-- **Guardas do `--project`:** raiz resolvida com `realpath`; recusa o home (nativo e do Windows), o repo ac-skills e qualquer pasta dentro dele; recusa combinar com `--home`; recusa instalar skill privada ou com variáveis quando já há arquivo versionado no destino.
-- **Ignorar no git:** `.gitignore` com `*` **dentro da pasta da skill** (fora do hash) em vez de `.git/info/exclude`. Skill privada conta como "com dados pessoais". Marcador sem caminho absoluto em projeto.
+- **Guardas do `--project`:** raiz resolvida com `realpath`; recusa o home (nativo e do Windows), o repo ac-skills e qualquer pasta dentro dele; recusa combinar com `--home`; recusa instalar skill com variáveis quando já há arquivo versionado no destino.
+- **Ignorar no git:** `.gitignore` com `*` **dentro da pasta da skill** (fora do hash) em vez de `.git/info/exclude`. Marcador sem caminho absoluto em projeto.
 - **Lockfile v2** (entradas com `scope` e `projectRoot`); leitura aceita v1 e grava backup `lock.v1.json`. Lock único global (a chave é o caminho absoluto); limitação: o mesmo projeto visto por WSL e Windows aparece com caminhos diferentes.
 - **Erros de JSON** (`vars.json`, `lock.json`, `acs.json`) nunca citam trecho do conteúdo.
 - **Prompt interativo** só com TTY em entrada e saída, sem `CI`, sem `--no-prompt` e sem `--dry-run`; grava no global por padrão (`--scope project` para sobrescrever). A skill do agente usa sempre `--no-prompt`.

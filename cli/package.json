@@ -2,6 +2,7 @@
   "name": "ac-skills-cli",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "Instalador das skills do repositório ac-skills (fonte da verdade)",
   "bin": {

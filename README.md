@@ -14,7 +14,7 @@ editar no repo  ->  commitar  ->  acs update  ->  skill atualizada nos agentes
 - Cada cópia instalada leva um `.acs-source.json` apontando para o repo, e todo `SKILL.md` traz o aviso "Fonte da verdade" (conferido por `acs validate`).
 - Skills enviadas ao Claude.ai por upload também derivam daqui.
 
-> **Aviso de segurança.** Este repositório começa privado, mas foi pensado para ficar público. **Nunca** commite: tokens, chaves ou certificados; senhas; CPF/CNPJ ou documentos; endereços; e-mails pessoais; números de cartão ou conta; IDs de pedido ou de fila; dados de carteira e finanças; caminhos com nome de usuário. Dado pessoal fica fora do repo (variável de ambiente ou config local) e a skill apenas referencia o nome. O hook de pre-commit roda `scripts/scan.sh` (e o gitleaks, se instalado), mas isso **não é garantia**: revise o diff.
+> **Aviso de segurança.** Este repositório é público. **Nunca** commite: tokens, chaves ou certificados; senhas; CPF/CNPJ ou documentos; endereços; e-mails pessoais; números de cartão ou conta; IDs de pedido ou de fila; dados de carteira e finanças; caminhos com nome de usuário. Dado pessoal fica fora do repo (variável de ambiente ou config local) e a skill apenas referencia o nome. O hook de pre-commit roda `scripts/scan.sh` (e o gitleaks, se instalado), mas isso **não é garantia**: revise o diff.
 
 ## Estrutura
 
@@ -47,19 +47,20 @@ A categoria existe só para organizar o repositório. Na instalação, cada skil
 
 ## Skills
 
-| Skill | Categoria | Visibilidade | Versão |
-|---|---|---|---|
-| `ac-personal-data-remover` | dev | private | 0.3.0 |
-| `ac-skills-manager` | dev | private | 0.1.0 |
-| `ac-plan-reviewer` | dev | private | 0.1.0 |
-| `ac-analise-fatura-cartao` | finance | private | 0.1.0 |
-| `ac-carteira-investidor10` | finance | private | 0.1.0 |
-| `ac-validador-recomendacoes-b3` | finance | private | 0.1.0 |
-| `ac-daily-tasks` | home | private | 0.1.0 |
-| `ac-compras-supermercado` | home | private | 0.1.0 |
-| `ac-gasometro-plano-de-corte` | home | private | 0.1.0 |
-| `ac-mooble-planner` | home | private | 0.1.0 |
-| `ac-ticket-buyer` | leisure | private | 0.1.0 |
+| Skill | Categoria | Versão |
+|---|---|---|
+| `ac-marketplace-lister` | ads | 0.1.2 |
+| `ac-personal-data-remover` | dev | 0.3.4 |
+| `ac-plan-reviewer` | dev | 0.1.1 |
+| `ac-skills-manager` | dev | 0.1.2 |
+| `ac-analise-fatura-cartao` | finance | 0.1.1 |
+| `ac-carteira-investidor10` | finance | 0.1.1 |
+| `ac-validador-recomendacoes-b3` | finance | 0.1.1 |
+| `ac-compras-supermercado` | home | 0.1.1 |
+| `ac-daily-tasks` | home | 0.1.1 |
+| `ac-gasometro-plano-de-corte` | home | 0.1.1 |
+| `ac-mooble-planner` | home | 0.1.1 |
+| `ac-ticket-buyer` | leisure | 0.1.2 |
 
 ## Instalador (`acs`)
 
@@ -82,7 +83,7 @@ acs where                                   # ambiente e diretórios de destino
 - **Global ou por projeto:** sem flag, instala no home do usuário (vale em todo projeto). Com `--project` (dentro da pasta do projeto, ou `--project-dir <pasta>`), instala em `.claude/skills`, `.agents/skills` e `.cursor/skills` do projeto. O `acs` recusa `--project` no home e dentro do repo ac-skills. Se a mesma skill existir nos dois níveis, o Claude Code dá prioridade à pessoal (global).
 - WSL2: por padrão instala no home Linux. `--home both` instala também no home do Windows (`/mnt/c/Users/<usuario>`), descoberto via interop; `--home windows` só no Windows. Rodando no Windows nativo, instala no home do Windows.
 - Observação: o Cursor lê `.claude/skills` e `.agents/skills`; com o padrão ele enxerga a mesma skill duas vezes (uma por pasta). Se isso incomodar, instale só em um alvo (`--target claude`).
-- Destinos dentro de um repositório git (um projeto, ou `~/.claude` em symlink para um repo de dotfiles): skill privada ou com variáveis recebe `.gitignore` próprio e a instalação é recusada se já houver arquivo versionado nela. Destinos que caem dentro do repo `ac-skills` (inclusive por symlink) são recusados.
+- Destinos dentro de um repositório git (um projeto, ou `~/.claude` em symlink para um repo de dotfiles): skill com variáveis recebe `.gitignore` próprio e a instalação é recusada se já houver arquivo versionado nela. Destinos que caem dentro do repo `ac-skills` (inclusive por symlink) são recusados.
 - Instalações antigas do Codex em `~/.codex/skills`: `acs update --migrate` move para `~/.agents/skills`. Projeto apagado do disco: `acs remove --stale` limpa o lock. `acs remove` age em todos os homes (restrinja o agente com `--target`).
 - Variáveis de configuração do próprio `acs`: `AC_SKILLS_REPO` (raiz do repo, em vez de `--repo`) e `AC_SKILLS_STATE` (pasta de `lock.json` e `vars.json`; padrão `~/.skills-manager`).
 - Segurança: `acs update` e `acs remove` não tocam em cópia alterada direto no agente nem em pasta que o `acs` não instalou, a menos que você use `--force`. `--dry-run` mostra o que seria feito.
@@ -104,7 +105,7 @@ O repo guarda só placeholders `{{AC_NOME}}`. Cada skill declara o que usa em `a
 - **Segredos** nunca são renderizados nem guardados: a skill lê a variável de ambiente declarada em `env` em runtime.
 - Variável sem valor: em terminal o `acs install` pergunta; com `--no-prompt` (agentes, CI) falha listando só os **nomes**.
 - Comandos: `acs vars [--json]` (declaradas, origem e o que falta; nunca valores), `acs vars --template` (JSON por skill, sem valores), `acs vars set AC_NOME [--project] [--force]` e `acs vars unset`. O valor nunca é argumento: em terminal o `acs` pede **sem eco**; sem terminal (agente) ele vem do stdin. No bash, `read -rs v && printf '%s' "$v" | acs vars set AC_NOME` evita deixar o valor no histórico; no PowerShell 5.1 defina `$OutputEncoding = [Text.UTF8Encoding]::new()` antes de usar pipe (acentos viram `?` no padrão). `--project`/`--project-dir` em `vars set/unset` grava em `.acs/vars.json` do projeto. Valores com quebra de linha ou caractere de controle são recusados, e `.acs/` versionado no git do projeto também.
-- Projeto: `.acs/vars.json` nasce com um `.acs/.gitignore` (`*`); a pasta de uma skill privada ou com variáveis instalada no projeto leva um `.gitignore` próprio, e o `acs` recusa instalar se já houver arquivo dela versionado. Mesmo ignorados pelo git, os valores ficam no disco do projeto: evite em repositório compartilhado com agentes na nuvem.
+- Projeto: `.acs/vars.json` nasce com um `.acs/.gitignore` (`*`); a pasta de uma skill com variáveis instalada no projeto leva um `.gitignore` próprio, e o `acs` recusa instalar se já houver arquivo dela versionado. Mesmo ignorados pelo git, os valores ficam no disco do projeto: evite em repositório compartilhado com agentes na nuvem.
 - `\{{AC_X}}` com **uma** barra é texto literal (documentação). Barras antes do placeholder contam em pares: cada par vira uma barra e uma sobrando torna o placeholder literal (caminho Windows: barra dobrada antes da variável; o `ac-personal-data-remover` já grava assim).
 - Para limpar uma skill existente use `ac-personal-data-remover`; para instalar e preencher valores pelo agente, `ac-skills-manager`.
 - Limitação conhecida: o `audit` do remover só conhece o `vars.json` global; valores que existem só em `.acs/vars.json` não entram na auditoria.
@@ -126,3 +127,7 @@ Veja `AGENTS.md` e `docs/conventions.md`. Depois de clonar, ative o hook: `git c
 ## CI/CD
 
 Veja [docs/ci.md](docs/ci.md). Localmente: `sh scripts/check.sh`.
+
+## Licença
+
+[MIT](LICENSE) © 2026 Douglas Fantoni.

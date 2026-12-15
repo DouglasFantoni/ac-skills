@@ -3,8 +3,7 @@ name: "ac-analise-fatura-cartao"
 description: "Analisa faturas de cartão de crédito (bancos com suporte: Bradesco; também aceita texto bruto de PDF): categoriza gastos, foca em comida (delivery, mercado, restaurantes), padrão por dia da semana, assinaturas, parcelas, plano de corte e dashboard HTML. Use quando colarem ou anexarem uma fatura ou pedirem como reduzir gastos do cartão."
 metadata:
   category: finance
-  visibility: private
-  version: 0.1.0
+  version: 0.1.1
 ---
 
 > **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/finance/ac-analise-fatura-cartao/`). Nunca edite a cópia instalada no agente: altere no repo, commite e rode `acs update`.

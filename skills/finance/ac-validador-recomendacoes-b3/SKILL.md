@@ -3,8 +3,7 @@ name: "ac-validador-recomendacoes-b3"
 description: "Consolida carteiras recomendadas de dividendos da B3, mede o acerto de cada casa com dados próprios e valida cada ativo com CVM e skills-b3 antes de entrar numa shortlist. Use para carteiras recomendadas do mês, boas pagadoras de dividendos para longo prazo, comparar casas de análise ou conferir se uma recomendação se sustenta."
 metadata:
   category: finance
-  visibility: private
-  version: 0.1.0
+  version: 0.1.1
 ---
 
 > **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/finance/ac-validador-recomendacoes-b3/`). Nunca edite a cópia instalada no agente: altere no repo, commite e rode `acs update`.

@@ -3,8 +3,7 @@ name: ac-daily-tasks
 description: Organizar tarefas pessoais e familiares, manter uma lista principal com IDs permanentes, priorizar pendências, planejar dias e semanas e gerenciar compromissos e lembretes no calendário quando conectado. Use quando o usuário pedir para adicionar, concluir, alterar ou listar tarefas, planejar o dia ou a semana, ou colocar um compromisso ou lembrete no calendário.
 metadata:
   category: home
-  visibility: private
-  version: 0.1.0
+  version: 0.1.1
 ---
 
 > **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/home/ac-daily-tasks/`). Nunca edite a cópia instalada no agente: altere no repo, commite e rode `acs update`.

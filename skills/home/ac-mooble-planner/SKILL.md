@@ -3,8 +3,7 @@ name: "ac-mooble-planner"
 description: "Cria e edita layouts no Mooble Planner (planner.mooble.com) via Claude in Chrome: cômodos, paredes, divisórias, portas, janelas e móveis redimensionáveis."
 metadata:
   category: home
-  visibility: private
-  version: 0.1.0
+  version: 0.1.1
 ---
 
 > **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/home/ac-mooble-planner/`). Nunca edite a cópia instalada no agente: altere no repo, commite e rode `acs update`.

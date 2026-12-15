@@ -15,15 +15,13 @@ name: ac-exemplo
 description: O que faz e quando usar (é isso que dispara a skill).
 metadata:
   category: dev          # igual à pasta em skills/
-  visibility: private    # private | public
   version: 0.1.0         # semver; suba ao alterar
 ---
 ```
 Campos próprios ficam dentro de `metadata` para não quebrar nenhum agente.
 
-## Visibilidade
-- `private` é o padrão. Só vira `public` depois de revisão manual do conteúdo e do histórico.
-- A versão pública do repo só deve publicar skills `public`.
+## Publicação
+- O repositório é público (licença MIT): tudo que entra em `skills/` é público. Revise o diff antes de cada commit e rode `sh scripts/scan.sh --all`.
 
 ## Dados pessoais
 - Nada de dados reais em exemplos: use placeholders (`01/01`, `<slug>`, `usuario`).

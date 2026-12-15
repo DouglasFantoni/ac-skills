@@ -18,7 +18,7 @@ tags = ["pii", "br"]
 [[rules]]
 id = "windows-user-path"
 description = "Caminho com nome de usuario do Windows"
-regex = '''(?i)[A-Z]:\\Users\\[^\\\s"']+'''
+regex = '''(?i)[A-Z]:\\Users\\[A-Za-z0-9][^\\\s"'`]*'''
 tags = ["pii", "path"]
 
 [[rules]]

@@ -3,8 +3,7 @@ name: ac-skills-manager
 description: Instala, atualiza, lista e remove skills do repositório ac-skills com o instalador acs (global ou por projeto) e preenche as variáveis pessoais que faltam, sem expor valores. Use quando o usuário pedir para instalar, atualizar ou remover uma skill, configurar variáveis de uma skill ou instalar skills em um projeto.
 metadata:
   category: dev
-  visibility: private
-  version: 0.1.1
+  version: 0.1.2
 ---
 
 > **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/dev/ac-skills-manager/`). Nunca edite a cópia instalada no agente: altere no repo, commite e rode `acs update`.
@@ -27,8 +26,8 @@ Nesta ordem, sem varrer o disco: `acs` no PATH; senão `node "$AC_SKILLS_REPO/cl
 ## Instalar (global ou projeto)
 - **Global** (padrão): vale em todos os projetos; pessoal. `acs install <skill> --no-prompt` (instala em Claude e Codex; `--target cursor` se pedir; no WSL use `--home both` para o Windows também).
 - **Projeto**: `acs install <skill> --project --no-prompt` dentro da pasta do projeto (ou `--project-dir <pasta>`). Destinos: `.claude/skills`, `.agents/skills`, `.cursor/skills`.
-  - Skill com variáveis ou **privada**: o `acs` grava um `.gitignore` dentro da pasta da skill e recusa se já houver arquivo dela versionado. Avise o usuário que os valores pessoais ficam no disco do projeto (nunca commitar; evitar em repositório compartilhado quando possível).
-  - Skill **sem variáveis e pública** pode ser commitada para o time.
+  - Skill com variáveis: o `acs` grava um `.gitignore` dentro da pasta da skill e recusa se já houver arquivo dela versionado. Avise o usuário que os valores pessoais ficam no disco do projeto (nunca commitar; evitar em repositório compartilhado quando possível).
+  - Skill **sem variáveis** pode ser commitada para o time.
   - Se a mesma skill existir no global, o Claude Code dá prioridade à pessoal: a de projeto pode ser ignorada. Diga isso ao usuário.
 
 ## Preencher variáveis

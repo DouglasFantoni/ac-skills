@@ -3,8 +3,7 @@ name: ac-carteira-investidor10
 description: Gerencia as carteiras do usuário no Investidor 10 (posições, proventos, lançamentos de compra e venda, alertas por teto do modelo e relatório semanal). Use para carteira, rentabilidade, alertas de venda, expectativa da carteira ou para registrar, editar e apagar compra ou venda.
 metadata:
   category: finance
-  visibility: private
-  version: 0.1.0
+  version: 0.1.1
 ---
 
 > **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/finance/ac-carteira-investidor10`). Altere lá, commite e rode `acs update`; não edite a cópia instalada.
