@@ -6,7 +6,7 @@ metadata:
   version: 0.2.0
 ---
 
-> **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/home/ac-compras-supermercado/`). Nunca edite a cópia instalada no agente: altere no repo, commite e rode `acs update`.
+> **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/home/ac-compras-supermercado/`). Nunca edite a cópia instalada no agente: altere no repo, commite e rode `acs update`. **Toda sessão que ensinar algo novo a esta skill (regra de fluxo, limite do site, formato) termina com a mudança também no repo, por PR**: um card de proposta, um upload no Claude.ai ou a cópia instalada, sozinhos, não bastam. Ao fim da sessão, confirme se o PR foi aberto.
 
 # Compras de supermercado
 
