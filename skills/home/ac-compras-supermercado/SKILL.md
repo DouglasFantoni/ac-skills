@@ -18,7 +18,7 @@ Antes do primeiro passo no Chrome, carregue a skill `chrome-browser` se estiver 
 
 ## 0. Qualidade dos ingredientes (prioridade máxima)
 
-{{AC_NOME}} quer comer alimento que não faça mal à saúde. **A lista de ingredientes pesa mais que o preço**: preço só desempata entre produtos que passaram nesta checagem. Vale para toda escolha de custo-benefício, menor preço e para qualquer sugestão ou promoção.
+{{AC_USER_NAME}} quer comer alimento que não faça mal à saúde. **A lista de ingredientes pesa mais que o preço**: preço só desempata entre produtos que passaram nesta checagem. Vale para toda escolha de custo-benefício, menor preço e para qualquer sugestão ou promoção.
 
 - **Produto já conhecido como bom** (marcado `ingredientes: ok` no `produtos.yaml`, ou verificado antes): pode pegar sem checar de novo.
 - **Produto que ainda não foi visto**: antes de escolher, leia os ingredientes (aba de informações/ficha do produto no site; se o site não mostrar, avise "ingredientes não verificados" no relatório; ou peça a foto da embalagem). Nunca leve no escuro um produto novo de industrializado.
