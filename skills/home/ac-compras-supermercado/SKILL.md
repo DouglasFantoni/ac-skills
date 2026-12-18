@@ -145,6 +145,17 @@ Leia `provedores/<provedor>.md` antes de começar — ele guarda o que execuçõ
 - Veja se a home, o banner ou o carrinho anunciam cupom e cite no relatório com valor mínimo e validade; não aplique por conta própria. Não infle o carrinho só para alcançar um cupom ou frete grátis sem perguntar.
 - Leia o carrinho atual e guarde como `carrinho_inicial`. Se ele ainda estiver cheio de uma execução anterior, confira no Gmail (se disponível) se houve pedido; se não houve, use-o como base, ajuste quantidades e reporte indisponíveis e altas de preço.
 
+### O carrinho anterior provavelmente já foi comprado
+
+{{AC_USER_NAME}} costuma pagar o carrinho e **não avisar**. Por isso, ao começar uma nova execução:
+
+- **Presuma que o carrinho da execução anterior foi comprado** (principalmente se tem mais de um dia), e que o que estava nele já está em casa. Não monte a nova lista repondo esses itens, e trate os itens da Alexa que entraram naquele carrinho como já comprados.
+- Confira o `carrinho_inicial`: carrinho vazio ou diferente do último relatório confirma a compra. Se ele ainda tem exatamente os itens da execução anterior, é carrinho velho: avise no topo do relatório e **não** some itens por cima, nem apague sem ele pedir (risco de comprar em dobro).
+- Se logado, o histórico de pedidos do provedor confirma a compra; leia só, nunca abra pedido.
+- Marque `status` no JSON do carrinho em `historico/carrinhos/`: `montado` ao fechar; `comprado` quando ele confirmar ou o histórico de pedidos provar. Só pergunte "o carrinho de DD/MM foi comprado?" se a dúvida mudar a lista (por exemplo, carrinho com itens antigos e sem relatório novo).
+- Ofereça marcar os itens da Alexa desse carrinho como concluídos; só marque com o ok dele.
+- Se ele disser que comprou, atualize o `status` e use isso como fato: produto que ele disse que vai jogar fora ou não gostou vira `ingredientes: reprovado`/`marcas_evitar`.
+
 ### Para cada item da lista
 1. **Buscar** com `busca` (ou `nome`) **e também** com "<produto> <marca preferida>" para cada marca preferida, porque a primeira página de resultados é curta e às vezes não traz a marca preferida. Junte por sku e descarte patrocinados. Colete até ~15 resultados com: sku, nome, marca, preço, preço "de" (riscado), texto de promoção (ex. "Leve 3 pague 2", "2ª unidade 50%"), disponibilidade, url. Prefira dados estruturados a ler a tela — veja a seção Carrefour.
 2. **Filtrar relevância** você mesmo, antes do script: descarte o que não é o produto (busca "leite integral" devolve leite em pó, achocolatado, leite condensado) e o que viola `obs`. **Depois aplique a seção 0: descarte o que reprova nos ingredientes** (produto novo = leia os ingredientes agora). Esse é o ponto que exige julgamento; o script só faz conta.
