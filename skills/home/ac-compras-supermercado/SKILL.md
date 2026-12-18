@@ -3,7 +3,7 @@ name: "ac-compras-supermercado"
 description: "Monta o carrinho de supermercado no Carrefour (iFood no futuro) a partir da lista padrão, de uma lista dada ou da lista da Alexa, seguindo a base de preferências (marca fixa, menor preço, custo-benefício), e gera relatório. Use para fazer as compras do mercado, refazer um carrinho ou ajustar preferências. Nunca finaliza a compra."
 metadata:
   category: home
-  version: 0.1.1
+  version: 0.2.0
 ---
 
 > **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/home/ac-compras-supermercado/`). Nunca edite a cópia instalada no agente: altere no repo, commite e rode `acs update`.
@@ -31,6 +31,9 @@ compras-supermercado/
 │   └── carrefour.md         # aprendizados do site (seletores, APIs, armadilhas)
 ├── execucoes/
 │   └── AAAA-MM-DD-HHMM-carrefour.md   # relatório de cada execução
+├── historico/
+│   ├── carrinhos/AAAA-MM-DD-<provedor>.json   # 1 JSON por carrinho fechado
+│   └── contagem-produtos.json                 # quantas vezes cada produto entrou num carrinho fechado
 └── scripts/escolher.py      # algoritmo de escolha (cópia de scripts/escolher.py desta skill)
 ```
 
@@ -143,6 +146,8 @@ Nunca remova do carrinho itens que não estão na lista — podem ter sido posto
 
 **Ajustes depois do carrinho pronto** (tirar, trocar, aumentar): aplique no carrinho, releia linha a linha pelo nome (o mesmo produto pode ficar dividido em duas linhas e um clique errado desalinha), e leve para a base o que for preferência permanente. Quando for pedido "promoções" ou "sugestões", liste e só adicione o que for escolhido.
 
+**Carrinho mexido em outra aba:** {{AC_USER_NAME}} também pode editar o carrinho pela página "Finalizar compra". Antes de reportar e ao fechar, releia o drawer (quantidades e total) e relate as diferenças em vez de assumir; não recoloque o que foi tirado sem pedido e trabalhe numa aba de produto ou busca separada, sem tocar na página de checkout.
+
 Trabalhe em lotes quando o site permitir (várias buscas numa só chamada de `javascript_tool`, vários cliques num só `browser_batch`) — uma lista de 30+ itens um por um demora muito.
 
 ### Carrefour (mercado.carrefour.com.br)
@@ -159,6 +164,8 @@ Ao final:
 1. Acrescente ao `historico-precos.csv` uma linha por item escolhido (não grave as alternativas — o histórico é do que foi comprado, para a mediana não ficar enviesada).
 2. Para itens `texto` (sem cadastro), proponha a entrada de `produtos.yaml` que você usaria — não grave sem aprovação, exceto se o cadastro já tiver sido pedido.
 3. Grave o relatório em `execucoes/` e mostre-o na conversa (`SendUserMessage` se for execução agendada).
+4. **Histórico de carrinhos** — sempre que o carrinho for dado como fechado (ou a pessoa pedir): leia o carrinho final do drawer (nome, quantidade, subtotal; confira a soma com o total) e grave `historico/carrinhos/AAAA-MM-DD-<provedor>.json` com data, provedor, CEP, total, frete, `itens[]` (`produto` com id estável, `nome`, `qtd`, `subtotal`, `origem`: alexa/promo/padrao, `obs`) e `removidos_a_pedido`. Grave em UTF-8 sem BOM.
+5. **Contagem por produto** — em `historico/contagem-produtos.json` some +1 a cada produto presente no carrinho fechado (uma vez por carrinho, mesmo com quantidade alta) e registre a data em `carrinhos_contados`. Recriar o mesmo carrinho (pedido cancelado, não entregue) não conta de novo. Se o histórico ainda não existir, reconstrua o que der dos relatórios em `execucoes/` e marque como aproximado (`_backfill`).
 
 Formato do relatório:
 
@@ -192,6 +199,14 @@ Carrinho pronto para revisão: <link do carrinho>. Nada foi finalizado.
 
 Mantenha "Precisa da sua atenção" no topo e enxuto: é o que se lê primeiro. Se `orcamento_alerta` foi ultrapassado, é o primeiro item dessa seção.
 
+## 5b. Promoções e sugestões
+
+**Promoções que valem a pena — traga sempre, depois de montar o carrinho, sem a pessoa pedir.** Varra em paralelo (`Promise.all` de 6 numa IIFE assíncrona gravando em `window.*`) as categorias que ela costuma comprar: carnes (bovina, moída, frango, linguiça), café/cápsulas, azeite, arroz/feijão, leite/ovos, queijo/presunto, papel, limpeza, biscoitos, congelados, hortifruti. Filtre cards com desconto de pelo menos 25% (15% se houver poucos) ou "leve N pague M", ordene por desconto e mostre o preço de/por. Destaque o que combina com a lista, com marcas preferidas ou com a contagem do histórico. Não adicione nada sem pedido. Quando a pessoa pedir uma categoria específica (carne moída, pipoca, congelados), informe também o preço por kg e só adicione se ela mandar.
+
+**"O que mais podemos adicionar?"** Leia `historico/contagem-produtos.json` e os últimos carrinhos. Sugira primeiro o que tem a maior contagem e **não está** no carrinho atual (quanto mais vezes entrou, mais prioritário), depois itens de contagem 1, depois promoções. Cite a contagem ("entrou em 3 dos últimos 3 carrinhos"). Para fechar a diferença do **frete grátis**, prefira itens duráveis ou fixos da casa e mostre combinações que passem do limite por pouco; o frete costuma custar mais que um item útil.
+
+**Cupons — só informe, nunca aplique (é no checkout).** A página "Finalizar compra" lista "Meus Cupons" e o botão "Regras" é só leitura. Confira as regras antes de prometer economia: cupons percentuais costumam valer só para itens sem promoção, e o mínimo para cupom de valor fixo também pode contar só esses itens. Se a maior parte do carrinho já está em promoção, o efeito é pequeno: diga isso.
+
 ## 6. Editar preferências
 
 Quando {{AC_USER_NAME}} disser coisas como "arroz só Marca A", "pode trocar o sabão por qualquer um mais barato", "tira o detergente da lista padrão", "nunca mais compra a marca X", traduza para a mudança no YAML, mostre o diff e grave. Feedback depois de uma execução ("essa troca do café foi ruim") é exatamente esse tipo de pedido — é como a base melhora.
@@ -206,3 +221,4 @@ Pode rodar por tarefa agendada (ex.: semanal). Se o formato do relatório ou o f
 - Depois que a compra for confirmada, ofereça marcar na Alexa o que foi comprado.
 - Se o usuário disser que vai comprar na loja física, entregue o carrinho como checklist.
 - Grave o que aprendeu do site em `provedores/<provedor>.md` e as preferências na base. Se for regra do fluxo ou do site que vale para sempre, proponha a mudança nesta skill **no repositório `ac-skills`**, não na cópia instalada.
+- **Atualizar a skill = atualizar o repositório, sempre.** Depois de uma sessão com aprendizado novo (limites do site, jeito de operar, regra de fluxo), avalie o que é genérico e leve ao repo: branch a partir da `main`, edite `skills/home/ac-compras-supermercado/` (suba `metadata.version`), rode `acs validate`, `sh scripts/scan.sh --all` e `sh scripts/check.sh`, commite e abra PR (a `main` é protegida e exige o check "CI ok"); depois `acs update`. Um card de proposta de skill ou a cópia instalada sozinhos não bastam. Preferência pessoal (marcas, quantidades, apelidos de itens) **não vai para o repo**: vai para o `produtos.yaml` da pasta de dados.
