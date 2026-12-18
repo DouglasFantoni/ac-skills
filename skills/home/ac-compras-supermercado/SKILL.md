@@ -3,7 +3,7 @@ name: "ac-compras-supermercado"
 description: "Monta o carrinho de supermercado no Carrefour (iFood no futuro) a partir da lista padrão, de uma lista dada ou da lista da Alexa, seguindo a base de preferências (marca fixa, menor preço, custo-benefício), e gera relatório. Use para fazer as compras do mercado, refazer um carrinho ou ajustar preferências. Nunca finaliza a compra."
 metadata:
   category: home
-  version: 0.2.0
+  version: 0.3.0
 ---
 
 > **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/home/ac-compras-supermercado/`). Nunca edite a cópia instalada no agente: altere no repo, commite e rode `acs update`. **Toda sessão que ensinar algo novo a esta skill (regra de fluxo, limite do site, formato) termina com a mudança também no repo, por PR**: um card de proposta, um upload no Claude.ai ou a cópia instalada, sozinhos, não bastam. Ao fim da sessão, confirme se o PR foi aberto.
@@ -15,6 +15,19 @@ Objetivo: deixar o carrinho do provedor pronto para {{AC_USER_NAME}} revisar e p
 Roda contra o Chrome real de {{AC_USER_NAME}} (Claude in Chrome), porque é lá que estão a sessão do Carrefour e o endereço de entrega. Se as ferramentas `mcp__claude-in-chrome__*` não estiverem disponíveis, pare e diga isso — não tente outro navegador sem pedido explícito, porque outro navegador não tem o endereço nem o carrinho.
 
 Antes do primeiro passo no Chrome, carregue a skill `chrome-browser` se estiver listada.
+
+## 0. Qualidade dos ingredientes (prioridade máxima)
+
+{{AC_NOME}} quer comer alimento que não faça mal à saúde. **A lista de ingredientes pesa mais que o preço**: preço só desempata entre produtos que passaram nesta checagem. Vale para toda escolha de custo-benefício, menor preço e para qualquer sugestão ou promoção.
+
+- **Produto já conhecido como bom** (marcado `ingredientes: ok` no `produtos.yaml`, ou verificado antes): pode pegar sem checar de novo.
+- **Produto que ainda não foi visto**: antes de escolher, leia os ingredientes (aba de informações/ficha do produto no site; se o site não mostrar, avise "ingredientes não verificados" no relatório; ou peça a foto da embalagem). Nunca leve no escuro um produto novo de industrializado.
+- **Referência:** o produto deve ter só os ingredientes que a receita normal dele teria (creme de leite = creme de leite; iogurte = leite e fermento lácteo). Lista curta e reconhecível ganha de lista longa.
+- **Sinais de reprova:** espessantes e estabilizantes (goma xantana, carragena, carboximetilcelulose, celulose microcristalina, fosfatos), emulsificantes, conservantes (benzoato, sorbato, nitrito/nitrato), corantes e aromatizantes artificiais, realçadores (glutamato), adoçantes artificiais, xarope de glicose/milho, gordura vegetal hidrogenada, açúcar adicionado onde não precisa. Um ou outro aditivo inevitável (ex.: fermento, vitamina) não reprova; um bloco de gomas e estabilizantes reprova.
+- **Sem opção boa:** não escolha a "menos pior" em silêncio. Deixe o item fora do carrinho ou leve a de menos aditivos e ponha em "Precisa da sua atenção" com o motivo.
+- **Promoção não salva produto ruim:** "Vale a pena olhar" e as sugestões do 5b só trazem produtos aprovados.
+- **Isentos:** hortifruti e carne in natura. Carne temperada, embutidos, congelados prontos, molhos, bebidas e laticínios sempre passam pela checagem.
+- **Registro:** grave o veredito no `produtos.yaml` (`ingredientes: ok` ou `reprovado`, com motivo curto e data) e a marca reprovada em `marcas_evitar`/`marcas_bloqueadas`, para não repetir a checagem nem a escolha. No relatório, uma linha "Ingredientes checados" com o que foi aprovado/reprovado.
 
 ## 1. Pasta de dados
 
@@ -134,7 +147,7 @@ Leia `provedores/<provedor>.md` antes de começar — ele guarda o que execuçõ
 
 ### Para cada item da lista
 1. **Buscar** com `busca` (ou `nome`) **e também** com "<produto> <marca preferida>" para cada marca preferida, porque a primeira página de resultados é curta e às vezes não traz a marca preferida. Junte por sku e descarte patrocinados. Colete até ~15 resultados com: sku, nome, marca, preço, preço "de" (riscado), texto de promoção (ex. "Leve 3 pague 2", "2ª unidade 50%"), disponibilidade, url. Prefira dados estruturados a ler a tela — veja a seção Carrefour.
-2. **Filtrar relevância** você mesmo, antes do script: descarte o que não é o produto (busca "leite integral" devolve leite em pó, achocolatado, leite condensado) e o que viola `obs`. Esse é o ponto que exige julgamento; o script só faz conta.
+2. **Filtrar relevância** você mesmo, antes do script: descarte o que não é o produto (busca "leite integral" devolve leite em pó, achocolatado, leite condensado) e o que viola `obs`. **Depois aplique a seção 0: descarte o que reprova nos ingredientes** (produto novo = leia os ingredientes agora). Esse é o ponto que exige julgamento; o script só faz conta.
 3. **Escolher** rodando `scripts/escolher.py` com o produto (com `regra` e `margem_marca` já resolvidos a partir do `config` quando o produto não define), os candidatos filtrados, a quantidade da lista, as linhas do histórico desse produto (mesmo provedor) e os limiares do `config`. Ele normaliza preço por kg/L/un/folha/metro (inclusive "6x1L", "395g 2 Unidades", "24 rolos 30m"), aplica "leve N pague M", decide pela regra e devolve `quantidade_carrinho`, alternativas que valem a pena e análise contra o histórico.
 4. **Adicionar ao carrinho** com `quantidade_carrinho` devolvida pelo script (já convertida se o pacote escolhido tiver outro tamanho). Se o escolhido tem "leve N pague M" e a quantidade é menor que N, não aumente sozinho — reporte como oportunidade.
 5. **Validar**: releia o carrinho e confira sku + quantidade. Se o site juntou com item já existente, ajuste para que o total seja `max(já tinha, pedido)` — mesclar, não duplicar.
