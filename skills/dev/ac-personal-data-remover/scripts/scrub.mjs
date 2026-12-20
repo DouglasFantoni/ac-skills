@@ -9,13 +9,14 @@
 //   verify <caminho> [--extra]       reprocura; exit 1 se sobrou algo; --staged varre o INDEX do git (pre-commit)
 //   set <AC_NOME>                    grava uma variavel lendo o valor do stdin (nao vai para o historico do shell)
 //   vars                             lista os NOMES das variaveis definidas (nunca os valores)
+//   --terms <arquivo.json>           (audit/scan/verify) nomes a procurar sem virar variavel: empresas, clientes, pessoas
 //
 // Regra de ouro: este script nunca imprime valores reais; so mascara (ex.: "12***(len 14)").
 // Exit: 0 ok/limpo/PASS-WARN; 1 achados/FAIL/erro; 2 comando desconhecido.
 import { createHmac, randomBytes } from 'node:crypto';
 import { chmodSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, dirname, join, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { parseArgs } from 'node:util';
@@ -32,6 +33,38 @@ const WORD = /[\p{L}\p{N}_]/u;
 const isVar = (v) => /^\{\{AC_[A-Z0-9_]+\}\}$/.test(v);
 const generic = (v) => isVar(v) || v.length < 2 || /^[$%<{]/.test(v) || !/[\p{L}\p{N}]/u.test(v) || GENERIC_USERS.has(v.toLowerCase());
 
+/** Digitos verificadores de CPF/CNPJ: documento com DV invalido (ou digitos todos iguais) e ficticio. */
+const digitsOf = (v) => v.replace(/\D/g, '');
+export function validCpf(v) {
+  const d = digitsOf(v);
+  if (d.length !== 11 || /^(\d)\1{10}$/.test(d)) return false;
+  const dv = (n) => {
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += Number(d[i]) * (n + 1 - i);
+    const r = (sum * 10) % 11;
+    return r === 10 ? 0 : r;
+  };
+  return dv(9) === Number(d[9]) && dv(10) === Number(d[10]);
+}
+export function validCnpj(v) {
+  const d = digitsOf(v);
+  if (d.length !== 14 || /^(\d)\1{13}$/.test(d)) return false;
+  const dv = (n) => {
+    const w = n === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+    let sum = 0;
+    for (let i = 0; i < n; i++) sum += Number(d[i]) * w[i];
+    const r = sum % 11;
+    return r < 2 ? 0 : 11 - r;
+  };
+  return dv(12) === Number(d[12]) && dv(13) === Number(d[13]);
+}
+/** Dominios reservados para exemplo (RFC 2606/6761) e o equivalente em PT: nunca sao e-mail real. */
+const RESERVED_EMAIL = /@(?:[A-Za-z0-9-]+\.)*(?:example\.(?:com|org|net)|exemplo\.com(?:\.br)?)$|\.(?:example|test|invalid|localhost)$/i;
+/** E-mails publicos de bots (montados em runtime para o scan do repo nao bloquear o proprio script). */
+const BOT_EMAILS = new Set([['support', 'github.com'].join('@')]);
+/** Telefone de exemplo: os 8 ultimos digitos todos iguais (ex.: 90000-0000, 99999-9999). */
+const placeholderPhone = (v) => /^(\d)\1{7}$/.test(digitsOf(v).slice(-8));
+
 /** Detectores. `group`: indice do grupo de captura que e o valor (senao, o match inteiro). */
 export const DETECTORS = [
   { kind: 'private-key', secret: true, base: 'AC_SECRET_PRIVATE_KEY', re: /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g },
@@ -47,14 +80,15 @@ export const DETECTORS = [
     re: /(?:\b|(?<=_))(?:password|passwd|senha|secret|token|api[_-]?key)["']?\s*[:=]\s*["']?([A-Za-z0-9/+_.@!#%^&*~-]{8,})["']?/gi,
     ignore: (v) => PLACEHOLDER_VALUE.test(v) || !(/\d/.test(v) || v.length >= 20),
   },
-  { kind: 'cpf', base: 'AC_CPF', re: /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g },
-  { kind: 'cnpj', base: 'AC_CNPJ', re: /\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/g },
+  { kind: 'cpf', base: 'AC_CPF', re: /\b\d{3}\.\d{3}\.\d{3}-\d{2}\b/g, ignore: (v) => !validCpf(v) },
+  { kind: 'cnpj', base: 'AC_CNPJ', re: /\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/g, ignore: (v) => !validCnpj(v) },
   {
     // lookbehind: so comeca no inicio da "palavra" (evita custo quadratico em linhas longas sem @)
     kind: 'email', base: 'AC_EMAIL', re: /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g,
-    ignore: (v) => /^(?:noreply|no-reply|git)@|@example\.(com|org|net)$|@users\.noreply\.github\.com$|@\d+x\.|\.(?:png|jpe?g|gif|svg|webp|js|ts|css|json|md)$/i.test(v),
+    // BOT_EMAILS: assinatura publica do dependabot ("Signed-off-by"), aparece nas mensagens de commit
+    ignore: (v) => RESERVED_EMAIL.test(v) || BOT_EMAILS.has(v.toLowerCase()) || /^(?:noreply|no-reply|git)@|@users\.noreply\.github\.com$|@\d+x\.|\.(?:png|jpe?g|gif|svg|webp|js|ts|css|json|md)$/i.test(v),
   },
-  { kind: 'phone-br', base: 'AC_PHONE', re: /(?:\+55\s?)?\(?\b\d{2}\)?\s?9?\d{4}-\d{4}\b/g },
+  { kind: 'phone-br', base: 'AC_PHONE', re: /(?:\+55\s?)?\(?\b\d{2}\)?\s?9?\d{4}-\d{4}\b/g, ignore: placeholderPhone },
   { kind: 'os-user', base: 'AC_OS_USER', group: 1, re: /[A-Za-z]:\\Users\\([^\\\s"'`<>|:*?]+)/g, ignore: generic },
   { kind: 'os-user', base: 'AC_OS_USER', group: 1, re: /[A-Za-z]:\\\\Users\\\\([^\\\s"'`<>|:*?]+)/g, ignore: generic },
   { kind: 'os-user', base: 'AC_OS_USER', group: 1, re: /\/mnt\/[a-z]\/Users\/([^/\s"'<>]+)/g, ignore: generic },
@@ -124,8 +158,9 @@ export function valueProblem(value) {
 
 const NUMERIC_KINDS = new Set(['cpf', 'cnpj', 'phone-br', 'cep', 'aws-account']);
 export function mask(value, secret, kind = '') {
-  // documentos e telefones: nem os primeiros digitos (o espaco de busca ficaria pequeno demais)
-  if (secret || NUMERIC_KINDS.has(kind)) return `***(len ${value.length})`;
+  // documentos e telefones: nem os primeiros digitos (o espaco de busca ficaria pequeno demais);
+  // termos do --terms: lista curta e conhecida, 2 letras + tamanho ja identificariam o nome
+  if (secret || NUMERIC_KINDS.has(kind) || kind === 'known-term') return `***(len ${value.length})`;
   const head = value.slice(0, Math.min(2, Math.floor(value.length / 3)));
   return `${head}***(len ${value.length})`;
 }
@@ -145,6 +180,69 @@ function idKey() {
 }
 const idOf = (kind, value) => createHmac('sha256', idKey()).update(`${kind}\0${value}`).digest('hex').slice(0, 8);
 
+/**
+ * Termos a procurar sem virar variavel (--terms): nomes de empresas, clientes, pessoas. Comparacao sem
+ * caixa e sem acento, palavra inteira; termo com mais de uma palavra tambem e procurado como slug
+ * (`foo-bar`, `foo_bar`, `foobar`), que e como aparece em ids e nomes de arquivo. Formatos aceitos:
+ * ["a", "b"], {"terms": [...]} ou {"doNotName": [{"term": "a", "variants": ["b"]}]}.
+ * O arquivo fica FORA do repo; nenhum termo e impresso (so mascarado).
+ */
+let TERMS = [];
+const foldChar = (c) => {
+  const f = c.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  if (f.length === 1) return f;
+  const l = c.toLowerCase();
+  return l.length === c.length ? l : c;
+};
+/**
+ * Sem acento e minusculo, preservando o comprimento (indices continuam valendo no original).
+ * So passa por foldChar o que nao e ASCII minusculo: no historico grande, o caso comum e quase so ASCII.
+ */
+export const foldText = (t) => t.replace(/[A-Z]+|[^\x00-\x7f]/gu, (s) => (s.length > 1 || s.charCodeAt(0) < 0x80 ? s.toLowerCase() : foldChar(s)));
+/** Fronteira de termo: letra/digito colado nao e fronteira; `_` e troca minuscula->Maiuscula (camelCase) sao. */
+const TERM_CHAR = /[\p{L}\p{N}]/u;
+const isLower = (c) => c !== undefined && c !== c.toUpperCase();
+const isUpper = (c) => c !== undefined && c !== c.toLowerCase();
+const termBoundary = (text, i) => i <= 0 || i >= text.length || !TERM_CHAR.test(text[i - 1]) || !TERM_CHAR.test(text[i]) || (isLower(text[i - 1]) && isUpper(text[i]));
+export function loadTerms(file, root) {
+  if (!file) return [];
+  if (root) {
+    let inside = false;
+    try { const r = relative(realpathSync(root), realpathSync(file)); inside = !r.startsWith('..') && !isAbsolute(r); } catch { /* arquivo inexistente: o erro sai abaixo */ }
+    if (inside) throw new Error('--terms: o arquivo de termos esta dentro do caminho auditado; mova-o para fora do repo (permissao 600)');
+  }
+  let raw;
+  try {
+    raw = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+  } catch (e) {
+    throw new Error(`--terms: nao consegui ler ${file}${e && e.code ? ` (${e.code})` : ' (JSON malformado)'}`);
+  }
+  const list = Array.isArray(raw) ? raw : Array.isArray(raw?.terms) ? raw.terms : Array.isArray(raw?.doNotName) ? raw.doNotName : null;
+  if (!list) throw new Error('--terms: use ["a","b"], {"terms": [...]} ou {"doNotName": [{"term": ..., "variants": [...]}]}');
+  const out = new Map(); // forma procurada -> termo principal (variantes e slugs viram um achado so)
+  let short = 0;
+  for (const item of list) {
+    const values = typeof item === 'string' ? [item] : item && typeof item.term === 'string' ? [item.term, ...(Array.isArray(item.variants) ? item.variants : [])] : [];
+    const canon = values.length ? foldText(String(values[0]).trim()) : '';
+    for (const v of values) {
+      if (typeof v !== 'string') continue;
+      const f = foldText(v.trim());
+      if (f.length < 3) { if (f) short++; continue; }
+      const c = canon.length >= 3 ? canon : f;
+      if (!out.has(f)) out.set(f, c);
+      const words = f.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+      if (words.length > 1) for (const j of [' ', '-', '_', '.', '']) if (!out.has(words.join(j))) out.set(words.join(j), c);
+    }
+  }
+  // so contagens no stderr: nunca o termo
+  if (short) console.error(`aviso: --terms: ${short} termo(s) com menos de 3 caracteres ignorado(s)`);
+  if (!out.size) console.error('aviso: --terms: nenhum termo carregado');
+  return [...out].sort((a, b) => b[0].length - a[0].length);
+}
+export const setTerms = (terms) => {
+  TERMS = terms;
+};
+
 /** Acha todos os trechos sensiveis de um texto. `known` = variaveis ja definidas ({NOME: valor}). */
 export function scanText(text, known = {}, extra = false) {
   const hits = [];
@@ -158,6 +256,19 @@ export function scanText(text, known = {}, extra = false) {
       if (WORD.test(value[0]) && i > 0 && WORD.test(text[i - 1])) continue;
       if (WORD.test(value[value.length - 1]) && end < text.length && WORD.test(text[end])) continue;
       hits.push({ start: i, end, kind: secret ? 'known-secret' : 'known-variable', secret, value, base: name, fixedName: name, order: order++ });
+    }
+  }
+  if (TERMS.length) {
+    const base = foldText(text); // mesmo comprimento do original (foldChar nunca muda o tamanho)
+    if (base.length !== text.length) throw new Error('--terms: falha interna ao normalizar o texto (comprimento mudou)');
+    for (const t of TERMS) {
+      const [term, canon] = Array.isArray(t) ? t : [t, t];
+      for (let i = base.indexOf(term); i !== -1; i = base.indexOf(term, i + 1)) {
+        const end = i + term.length;
+        if (!termBoundary(text, i) || !termBoundary(text, end)) continue;
+        // value = termo principal normalizado: "ACME", "Acmé", "acme-x" e as variantes sao um achado so (um id, uma decisao)
+        hits.push({ start: i, end, kind: 'known-term', secret: false, value: canon, base: 'AC_TERM', order: order++ });
+      }
     }
   }
   for (const d of extra ? [...DETECTORS, ...EXTRA_DETECTORS] : DETECTORS) {
@@ -458,11 +569,12 @@ function cmdVerify(root, opts) {
 const SENSITIVE_FILE = /(?:^|\/)(?:\.env(?:\..+)?|.*\.(?:pem|key|p12|pfx|jks|keystore|har|sqlite3?|db|kdbx)|id_(?:rsa|ed25519|ecdsa)(?:\.pub)?|credentials(?:\..+)?\.json|service-account.*\.json|.*cookies?.*\.(?:txt|json)|vars\.json|scrub-findings\.json|\.npmrc|\.netrc)$/i;
 const SAFE_TEMPLATE = /\.(?:example|sample|template|dist)$/i;
 const ACTION = {
+  term: 'generalizar (nome ficticio coerente; renomear arquivo/id com git mv) | remover | ignorar se for dado real indispensavel',
   secret: 'env (ler variavel de ambiente em runtime) + ROTACIONAR; reescrever historico se commitado',
   pii: 'variavel {{AC_*}} | generalizar (ex.: <usuario>, example.com) | remover | ignorar se falso positivo',
   resource: 'variavel {{AC_*}} | generalizar (ex.: <ID_DO_ARQUIVO>) | ignorar se for publico',
 };
-const PII_KINDS = new Set(['cpf', 'cnpj', 'email', 'phone-br', 'os-user', 'known-variable']);
+const PII_KINDS = new Set(['cpf', 'cnpj', 'email', 'phone-br', 'os-user', 'known-variable', 'known-term']);
 const sev = (f) => (f.secret ? 'secret' : PII_KINDS.has(f.kind) ? 'pii' : 'resource');
 
 /** Roda git sem passar valores sensiveis como argumento (ficariam visiveis em `ps`). */
@@ -474,16 +586,22 @@ function git(dir, args, maxBuffer = 16 * 1024 * 1024) {
 
 /** Linhas ADICIONADAS em todo o historico (todas as refs), restrito ao caminho auditado. Nenhum valor vai em argv. */
 function historyHits(top, spec, known) {
-  const args = ['-c', 'core.quotepath=off', 'log', '--all', '-p', '-U0', '--no-color', '--no-ext-diff', '--no-textconv', '--format=%x00%h'];
+  // %x1f/%x1e delimitam a mensagem do commit: ela tambem e varrida (nome de cliente em "fix: relatorio da X")
+  const args = ['-c', 'core.quotepath=off', 'log', '--all', '-p', '-U0', '--no-color', '--no-ext-diff', '--no-textconv', '--format=%x00%h%x1f%B%x1e'];
   if (spec) args.push('--', spec);
   const r = git(top, args, 512 * 1024 * 1024);
   if (!r.ok) return { error: r.error };
   const map = new Map();
   for (const chunk of r.out.split('\0').slice(1)) {
-    const nl = chunk.indexOf('\n');
-    const hash = (nl === -1 ? chunk : chunk.slice(0, nl)).trim();
-    const added = chunk.split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++ ')).map((l) => l.slice(1)).join('\n');
-    if (!added) continue;
+    const us = chunk.indexOf('\x1f');
+    const rs = chunk.indexOf('\x1e', us + 1);
+    if (us === -1 || rs === -1) continue;
+    const hash = chunk.slice(0, us).trim();
+    const lines = chunk.slice(rs + 1).split('\n');
+    // linhas adicionadas + caminhos que o commit criou ou renomeou (o nome do arquivo tambem fica no historico)
+    const paths = lines.filter((l) => l.startsWith('+++ b/') || l.startsWith('rename to ') || l.startsWith('copy to ')).map((l) => l.replace(/^(?:\+\+\+ b\/|rename to |copy to )/, ''));
+    const added = [chunk.slice(us + 1, rs), ...paths, ...lines.filter((l) => l.startsWith('+') && !l.startsWith('+++ ')).map((l) => l.slice(1))].join('\n');
+    if (!added.trim()) continue;
     for (const h of scanText(added, known)) {
       const key = `${h.kind}\0${h.value}`;
       let f = map.get(key);
@@ -506,13 +624,13 @@ export function audit(root, known = {}) {
   const { findings, files, skipped } = scanTree(root, known, true);
   const checks = [];
   const add = (id, title, status, items = [], note = '') => checks.push({ id, title, status, items, note });
-  const asItems = (list) => list.map((f) => ({ id: f.id, kind: f.kind, name: f.suggested, count: f.locations.length, value: mask(f.value, f.secret, f.kind), where: where(f), action: ACTION[sev(f)] }));
+  const asItems = (list) => list.map((f) => ({ id: f.id, kind: f.kind, name: f.suggested, count: f.locations.length, value: mask(f.value, f.secret, f.kind), where: where(f), action: f.kind === 'known-term' ? ACTION.term : ACTION[sev(f)] }));
 
   const secrets = findings.filter((f) => sev(f) === 'secret');
   const pii = findings.filter((f) => sev(f) === 'pii');
   const resources = findings.filter((f) => sev(f) === 'resource');
   add('secrets', 'Segredos no conteudo (tokens, chaves, senhas)', secrets.length ? 'FAIL' : 'PASS', asItems(secrets));
-  add('pii', 'Dados pessoais no conteudo (CPF, CNPJ, e-mail, telefone, usuario do SO, valores ja definidos como variavel)', pii.length ? 'FAIL' : 'PASS', asItems(pii));
+  add('pii', 'Dados pessoais no conteudo (CPF, CNPJ, e-mail, telefone, usuario do SO, valores ja definidos como variavel, termos do --terms)', pii.length ? 'FAIL' : 'PASS', asItems(pii));
   add('resources', 'Recursos pessoais (IDs de Google/Notion, conta AWS, hosts internos, IPs)', resources.length ? 'WARN' : 'PASS', asItems(resources), 'Podem ser publicos; confirme caso a caso.');
 
   const all = listFiles(root);
@@ -568,13 +686,13 @@ export function audit(root, known = {}) {
         where: `commits ${[...h.commits].slice(0, 3).join(' ')}${h.commits.size > 3 ? ' ...' : ''}${now.has(h.id) ? '' : ' (ja saiu dos arquivos atuais)'}`,
         action: h.secret ? 'ROTACIONAR + reescrever historico (git filter-repo --replace-text / BFG) antes de publicar' : 'reescrever historico antes de publicar (ou aceitar conscientemente)',
       }));
-      add('history', 'Historico do git (todas as refs) contem dado sensivel', items.length ? 'FAIL' : 'PASS', items, 'So o conteudo adicionado em commits; merges e blobs fora do caminho auditado nao entram.');
+      add('history', 'Historico do git (todas as refs) contem dado sensivel', items.length ? 'FAIL' : 'PASS', items, 'Linhas adicionadas, nomes de arquivo criados/renomeados e mensagens de commit; merges e blobs fora do caminho auditado nao entram.');
     }
 
     const emails = [...new Set(git(topDir, ['log', '--all', '--format=%ae%n%ce']).out.split('\n').filter(Boolean))].filter((e) => !/noreply/i.test(e));
     add('authors', 'E-mails de autor/committer no historico (ficam publicos se o repo virar publico)', emails.length ? 'WARN' : 'PASS', emails.map((e) => ({ kind: 'author', value: mask(e, false), action: 'usar e-mail noreply do provedor (git config user.email) ou reescrever autoria' })));
   }
-  add('manual', 'Revisao de contexto pelo agente (regex nao ve)', 'WARN', [], 'Leia os arquivos procurando: nomes de pessoas/empresas, enderecos, datas de nascimento, IDs de pedido/fila/ticket, URLs com slug pessoal, exemplos copiados de conversas reais, nomes de pastas pessoais, prints. Para cada um: "set AC_NOME" (valor pelo stdin) e "audit" de novo, ou generalize o texto.');
+  add('manual', 'Revisao de contexto pelo agente (regex nao ve)', 'WARN', [], 'Leia os arquivos procurando: nomes de pessoas/empresas (passe-os em --terms para varrer conteudo, nomes de arquivo e historico), familiares, cidade natal, enderecos, datas de nascimento, IDs de pedido/fila/ticket, URLs com slug pessoal, ids/enums/chaves com nome real, placeholders derivados de nome real (dominio ficticio que lembra a empresa), testes que leem dado real e cravam valores, texto de PDFs/imagens (extraia e varra), exemplos copiados de conversas reais, nomes de pastas pessoais, prints. Para cada um: "set AC_NOME" (valor pelo stdin) e "audit" de novo, ou generalize o texto.');
   return { checks, findings, files };
 }
 
@@ -623,11 +741,13 @@ export function main(argv) {
       staged: { type: 'boolean', default: false },
       force: { type: 'boolean', default: false },
       exclude: { type: 'string', multiple: true, default: [] },
+      terms: { type: 'string' },
     },
   });
   const [cmd, arg] = positionals;
   const opts = { vars: values.vars ?? varsFile(), name: values.name, only: values.only, ids: values.ids, skip: values.skip, write: values.write, json: values.json, extra: values.extra, staged: values.staged };
   EXCLUDES = loadExcludes(resolve(arg ?? '.'), values.exclude);
+  setTerms(loadTerms(values.terms, resolve(arg ?? '.')));
   switch (cmd) {
     case 'audit': return cmdAudit(resolve(arg ?? '.'), opts);
     case 'scan': return cmdScan(resolve(arg ?? '.'), opts);
@@ -652,7 +772,7 @@ export function main(argv) {
       return 0;
     }
     default:
-      console.log('uso: scrub.mjs <audit|scan|apply|verify|vars|set> [caminho] [--json] [--extra] [--write] [--ids a,b] [--skip a,b] [--only tipos] [--name id=AC_X] [--vars arquivo] [--exclude caminho] [--staged (verify)] [--force (set)]');
+      console.log('uso: scrub.mjs <audit|scan|apply|verify|vars|set> [caminho] [--json] [--extra] [--write] [--ids a,b] [--skip a,b] [--only tipos] [--name id=AC_X] [--vars arquivo] [--exclude caminho] [--terms arquivo.json] [--staged (verify)] [--force (set)]');
       return cmd ? 2 : 0;
   }
 }
