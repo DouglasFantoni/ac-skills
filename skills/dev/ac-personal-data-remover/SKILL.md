@@ -3,7 +3,7 @@ name: ac-personal-data-remover
 description: Audita skills, pastas ou repositórios atrás de dados pessoais e segredos (conteúdo, nomes de arquivo, placeholders, .gitignore, histórico do git) e conduz a correção item a item — variável {{AC_*}} com valor fora do repo, env var + rotação, generalizar, remover ou ignorar. Use antes de commitar ou publicar skills, ao migrar uma skill para o repo ac-skills, ou quando o usuário pedir para auditar, limpar, sanitizar ou tirar dados pessoais.
 metadata:
   category: dev
-  version: 0.3.4
+  version: 0.4.0
 ---
 
 > **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/dev/ac-personal-data-remover/`). Nunca edite a cópia instalada no agente: altere no repo, commite e rode `acs update`.
@@ -28,7 +28,7 @@ Script: `scripts/scrub.mjs` (Node ≥ 18, sem dependências; WSL, Windows, Linux
 | check | o que olha | status |
 |---|---|---|
 | `secrets` | tokens GitHub/`sk-`/AWS/Slack, JWT, chave privada, Bearer, `password=`/`DB_PASSWORD=`/`"senha":`, segredo em query string | FAIL |
-| `pii` | CPF, CNPJ, e-mail, telefone BR, usuário em caminhos (`C:\Users\…`, `/mnt/c/Users/…`, `/Users/…`), valores já definidos em `vars.json`/ambiente | FAIL |
+| `pii` | CPF/CNPJ com dígito verificador válido, e-mail, telefone BR, usuário em caminhos (`C:\Users\…`, `/mnt/c/Users/…`, `/Users/…`), valores já definidos em `vars.json`/ambiente, termos do `--terms` | FAIL |
 | `resources` | IDs de Google Docs/Drive e Notion, conta AWS em ARN, hosts internos/ngrok, IPs | WARN |
 | `placeholders` | `{{AC_SECRET_*}}` no conteúdo (o `acs` recusa instalar) e variáveis sem valor | FAIL/WARN |
 | `files` | `.env`, chaves, credenciais, HAR, cookies, bancos locais; dado pessoal no **nome** do arquivo | FAIL |
@@ -40,7 +40,11 @@ Script: `scripts/scrub.mjs` (Node ≥ 18, sem dependências; WSL, Windows, Linux
 
 Cada item traz `id`, tipo, variável sugerida, ocorrências, valor mascarado, `arquivo:linha` e a ação sugerida.
 
+Valores claramente fictícios não viram achado: CPF/CNPJ com dígito verificador inválido (ou dígitos todos iguais), e-mail em domínio reservado (`example.com`/`.org`/`.net` e subdomínios, `exemplo.com[.br]`, `.example`, `.test`, `.invalid`, `.localhost`) e telefone cujos 8 últimos dígitos são todos iguais (`90000-0000`). Se um valor real cair nessas regras, defina-o com `set`.
+
 ## 2. Completar o que regex não acha (check `manual`)
+- **Nomes de empresas, clientes e pessoas:** monte um JSON **fora do repo** (permissão 600) e rode `audit <caminho> --terms <arquivo>` (também vale em `scan`/`verify`). Formatos: `["Nome", ...]`, `{"terms": [...]}` ou `{"doNotName": [{"term": "Nome", "variants": ["Apelido"]}]}` (o mesmo de um `confidentiality.json`). A busca ignora caixa e acento, é por palavra inteira e também procura o termo como slug (`nome-composto`, `nome_composto`, `nomecomposto`), então pega ids e **nomes de arquivo/pasta** (check `files`) e o **histórico**. Nenhum termo é impresso; apague o arquivo no fim. Termo não vira variável: a decisão normal é generalizar.
+- Também procure: nomes de familiares, cidade natal, ids/enums/chaves com o nome real de alguém (`decidedBy: "<nome>"`), placeholder fictício derivado de nome real (domínio que lembra a empresa), teste de regressão que lê dado real e crava valores, texto de PDFs/imagens versionados (extraia o texto com a ferramenta do projeto e varra; regenere o arquivo a partir da fonte já limpa) e nomes de empresas-alvo em fixtures.
 Leia os arquivos procurando nomes de pessoas/empresas, endereços, datas de nascimento, IDs de pedido/fila/ticket, URLs com slug pessoal, exemplos copiados de conversas reais, prints. Para cada um que deva continuar funcionando: `node scrub.mjs set AC_NOME` com o valor **pelo stdin** (ex.: `printf '%s' "$VALOR" | node scrub.mjs set AC_NOME`; o valor não vai em argv, mas `$VALOR` precisa ter sido definido sem ficar no histórico: use `read -rs VALOR`. `set` recusa sobrescrever sem `--force`) e rode `audit` de novo: valores definidos passam a ser achados (palavra inteira) em todo lugar.
 
 ## 3. Decidir cada achado (matriz de decisão)
@@ -48,7 +52,7 @@ Leia os arquivos procurando nomes de pessoas/empresas, endereços, datas de nasc
 |---|---|---|
 | Dado pessoal que a skill **precisa** em runtime (e-mail, usuário do SO, nome, endereço, ID de planilha própria) | **variável** | `apply --ids <id,...>` (renomeie com `--name id=AC_NOME`) |
 | Segredo (token, senha, chave, assinatura de URL) | **env var + rotacionar** | edite para ler `process.env.X` / `$env:X` / `$X`, documente a env exigida, rotacione |
-| Dado só ilustrativo (exemplo, fixture, doc) | **generalizar** | troque à mão por `<usuario>`, `fulano@example.com`, `<CPF>`, `<ID_DO_ARQUIVO>` |
+| Dado só ilustrativo (exemplo, fixture, doc) | **generalizar** | troque à mão por `<usuario>`, `fulano@example.com`, `<CPF>`, `<ID_DO_ARQUIVO>`; nome de empresa/pessoa vira nome fictício coerente em todo o repo (ids e nomes de arquivo com `git mv`), rodando os testes depois |
 | Arquivo que não deveria estar no repo (`.env`, HAR, cookies, dump, print) | **remover + .gitignore** | apague/mova para fora e adicione ao `.gitignore` |
 | Público ou não pessoal (IP de doc, host genérico, ID de exemplo) | **ignorar (falso positivo)** | não selecione o id; registre o motivo no plano |
 | Valor no `history` | **reescrever histórico** | rotacione se for segredo; `git filter-repo` só com aprovação |
@@ -69,11 +73,12 @@ Variáveis: nome `AC_MAIUSCULAS_COM_UNDERSCORE` (ex.: `AC_FULL_NAME`, `AC_EMAIL`
 - Entregue ao usuário: tabela achado mascarado → decisão, o que ficou como WARN e por quê, e pendências manuais (rotação, histórico, binários).
 
 ## Outros comandos
-- `scrub.mjs scan <caminho> [--extra]`: só a varredura de conteúdo (grava os achados para o `apply`).
+- `scrub.mjs scan <caminho> [--extra] [--terms arquivo]`: só a varredura de conteúdo (grava os achados para o `apply`).
 - `scrub.mjs vars`: lista os **nomes** definidos em `vars.json` (nunca os valores).
 
 ## Limites
-- Regex não entende contexto: o check `manual` e a matriz de decisão são obrigatórios.
+- Regex não entende contexto: o check `manual` e a matriz de decisão são obrigatórios. Sem `--terms`, nome de empresa/pessoa só é achado se já estiver em `vars.json`.
+- A varredura lê a árvore de arquivos, não só o que o git versiona: arquivos ignorados (ex.: um `confidentiality.json` local) também aparecem; desconsidere-os ou passe `--exclude`.
 - Arquivos não UTF-8 não são lidos nem alterados (evita corromper `.ps1` em ANSI/UTF-16): converta para UTF-8 ou revise à mão.
 - O `history` olha só linhas adicionadas no caminho auditado; para repo inteiro audite a raiz e, em caso grave, rode também o gitleaks.
 - Não rotaciona segredos nem reescreve histórico: isso é manual e com aprovação.

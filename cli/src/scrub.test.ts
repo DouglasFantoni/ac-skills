@@ -259,3 +259,45 @@ describe('scrub.mjs audit', () => {
     expect(existsSync(join(repo, 'pwned-by-arg'))).toBe(false);
   });
 });
+
+// ---------------------------------------------------------------- ficticios e --terms
+describe("scrub.mjs: valores ficticios e --terms", () => {
+  afterEach(() => scrub.setTerms([]));
+
+  it("CPF/CNPJ com digito verificador invalido, dominio reservado e telefone de exemplo nao sao achados", () => {
+    const fakeCpf = `${["123", "456", "789"].join(".")}-00`;
+    const zeros = `${["000", "000", "000"].join(".")}-00`;
+    const fakeCnpj = `${["12", "345", "678"].join(".")}/0001-00`;
+    const mails = ["ana", "work.example.com"].join("@") + " " + ["b", "site.test"].join("@") + " " + ["c", "exemplo.com.br"].join("@");
+    const phones = "(11) 90000-0000 e +55 11 99999-9999";
+    expect(scrub.scanText([fakeCpf, zeros, fakeCnpj, mails, phones].join("\n"))).toEqual([]);
+    // documento valido continua sendo achado
+    expect(scrub.scanText(CPF).map((h: { kind: string }) => h.kind)).toEqual(["cpf"]);
+    expect(scrub.validCnpj(`${["11", "222", "333"].join(".")}/0001-81`)).toBe(true);
+  });
+
+  it("--terms acha nome sem caixa/acento, como slug e no nome do arquivo, sem imprimir o termo", () => {
+    const term = ["Acme", "Solucoes"].join(" ");
+    const terms = join(tmp, "terms.json");
+    writeFileSync(terms, JSON.stringify({ doNotName: [{ term, variants: ["ACMX"] }] }));
+    writeFileSync(join(target, "notas.md"), "Trabalhei na ACME Soluções e no time acmx.\n");
+    writeFileSync(join(target, "acme-solucoes-fixture.html"), "<p>ok</p>\n");
+    const out = logs();
+    expect(scrub.main(["audit", target, "--terms", terms, "--json"])).toBe(1);
+    const text = out.join("\n");
+    expect(text).not.toContain(term);
+    expect(text).not.toMatch(/acme/i);
+    const report = JSON.parse(text);
+    const pii = report.checks.find((c: { id: string }) => c.id === "pii").items.filter((i: { kind: string }) => i.kind === "known-term");
+    expect(pii.length).toBe(2);
+    const files = report.checks.find((c: { id: string }) => c.id === "files");
+    expect(files.status).toBe("FAIL");
+    expect(files.items.some((i: { kind: string }) => i.kind === "path")).toBe(true);
+  });
+
+  it("--terms invalido falha sem citar o conteudo", () => {
+    const terms = join(tmp, "terms.json");
+    writeFileSync(terms, "{ nao e json");
+    expect(() => scrub.main(["audit", target, "--terms", terms])).toThrow(/JSON malformado/);
+  });
+});
