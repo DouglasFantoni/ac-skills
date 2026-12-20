@@ -58,7 +58,7 @@ A categoria existe só para organizar o repositório. Na instalação, cada skil
 | Skill | Categoria | Versão |
 |---|---|---|
 | `ac-marketplace-lister` | ads | 0.1.2 |
-| `ac-personal-data-remover` | dev | 0.3.4 |
+| `ac-personal-data-remover` | dev | 0.4.0 |
 | `ac-plan-reviewer` | dev | 0.1.1 |
 | `ac-skills-manager` | dev | 0.1.2 |
 | `ac-website-scrapper` | dev | 0.1.0 |

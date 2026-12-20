@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const SCRUB = fileURLToPath(new URL('../../skills/dev/ac-personal-data-remover/scripts/scrub.mjs', import.meta.url));
 const NAME = ['Maria', 'Falsa', 'Teste'].join(' ');
-const CPF = `${['111', '222', '333'].join('.')}-44`;
+const CPF = `${['111', '222', '333'].join('.')}-96`; // DV valido: CPF com DV invalido e tratado como ficticio
 
 let tmp: string;
 let state: string;
