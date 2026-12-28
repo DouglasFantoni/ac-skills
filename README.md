@@ -60,6 +60,7 @@ A categoria existe só para organizar o repositório. Na instalação, cada skil
 | `ac-marketplace-lister` | ads | 0.1.2 |
 | `ac-personal-data-remover` | dev | 0.4.0 |
 | `ac-plan-reviewer` | dev | 0.1.1 |
+| `ac-review-orchestrator` | dev | 0.1.0 |
 | `ac-skills-manager` | dev | 0.1.2 |
 | `ac-website-scrapper` | dev | 0.1.0 |
 | `ac-analise-fatura-cartao` | finance | 0.1.1 |
