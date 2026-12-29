@@ -52,15 +52,15 @@ test('parágrafo solto em div e tags sem fechamento não se perdem', () => {
 
 test('falha fechada: não artigo, canonical, rascunho', () => {
   const cases = [
-    [HTML.pt.replace(/<script type="application\/ld\+json">.*?<\/script>/s, '').replace('content="article"', 'content="website"'), /não é um artigo/],
-    [HTML.pt.replace(/<link rel="canonical"[^>]*>/, ''), /sem link canonical/],
-    [HTML.pt.replace(`rel="canonical" href="${URLS.pt}"`, `rel="canonical" href="${URLS.pt}-outro"`), /canonical diferente/],
-    [HTML.pt.replace('<head>', '<head><meta name="robots" content="noindex"/>'), /rascunho/],
-    [HTML.pt.replaceAll('2026-03-10', '2027-03-10'), /rascunho/],
-    [HTML.pt.replace('<article', '<div').replace('</article>', '</div>'), /sem <article>/],
-    [HTML.pt.slice(0, HTML.pt.indexOf('O que n&atilde;o se sabe')), /página cortada/],
+    { html: HTML.pt.replace(/<script type="application\/ld\+json">.*?<\/script>/s, '').replace('content="article"', 'content="website"'), message: /não é um artigo/ },
+    { html: HTML.pt.replace(/<link rel="canonical"[^>]*>/, ''), message: /sem link canonical/ },
+    { html: HTML.pt.replace(`rel="canonical" href="${URLS.pt}"`, `rel="canonical" href="${URLS.pt}-outro"`), message: /canonical diferente/ },
+    { html: HTML.pt.replace('<head>', '<head><meta name="robots" content="noindex"/>'), message: /rascunho/ },
+    { html: HTML.pt.replaceAll('2026-03-10', '2027-03-10'), message: /rascunho/ },
+    { html: HTML.pt.replace('<article', '<div').replace('</article>', '</div>'), message: /sem <article>/ },
+    { html: HTML.pt.slice(0, HTML.pt.indexOf('O que n&atilde;o se sabe')), message: /página cortada/ },
   ];
-  for (const [html, message] of cases) assert.throws(() => extractArticle(html, URLS.pt, NOW), (e) => message.test(e.message) && e.code === 3);
+  for (const { html, message } of cases) assert.throws(() => extractArticle(html, URLS.pt, NOW), (e) => message.test(e.message) && e.code === 3);
 });
 
 test('rede: host fora da lista, http, redirect para fora e página enorme são bloqueados', async (t) => {
