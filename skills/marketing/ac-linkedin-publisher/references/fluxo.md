@@ -3,19 +3,22 @@
 ## Estado
 
 ```
-~/.ac-linkedin/            (ou $AC_LINKEDIN_HOME)
+~/.ac-linkedin/            (ou $LINKEDIN_PUBLISHER_HOME)
   config.json
-  ledger.jsonl             só acrescenta: prepared, published, metrics
+  ledger.jsonl             só acrescenta: prepared, published, metrics, skipped
   runs/<slug>--<idioma>/
     source.json  brief.md  draft.json  lint.json
     review-pack.md  review.json  review-log.json  approval.json
     package/
 ```
 
-`AC_LINKEDIN_HOME` é lida direto do ambiente. Não está em `acs.json` porque o `acs` reserva o prefixo
-`AC_` a placeholders e recusa declará-lo em `env`.
+Atrás de proxy, o `fetch` do Node só respeita `HTTPS_PROXY` com `NODE_USE_ENV_PROXY=1`:
+`NODE_USE_ENV_PROXY=1 node scripts/li.mjs discover`.
 
 ## config.json
+
+`config set <campo> <valor>` troca e `config add <campo> <valor>` acrescenta a uma lista (itens separados por
+vírgula). `utm` se edita no arquivo.
 
 | Campo | Padrão | Uso |
 |---|---|---|
@@ -34,9 +37,10 @@
 
 Caminhos: absolutos, `~/…` ou relativos à pasta de estado.
 
-Em `factsFiles` JSON, objeto com `metricProvenance` (lista de `{metric, status}` ou mapa
+Em `factsFiles` JSON, as tags HTML são retiradas e o objeto com `metricProvenance` (lista de `{metric, status}` ou mapa
 `métrica: status`) perde os textos que citam métrica com status diferente de `confirmed`. Se a métrica
-não for localizada nos textos, o objeto inteiro é descartado.
+não for localizada nos textos, o objeto inteiro é descartado. Com `metrics: true`, todo número do texto
+precisa de uma métrica `confirmed` (anos ficam de fora). "+500k", "500 mil" e "500.000" são o mesmo valor.
 
 ## draft.json
 
@@ -65,8 +69,9 @@ não for localizada nos textos, o objeto inteiro é descartado.
   body; com `"comment"`, nenhuma, e o script gera o primeiro comentário.
 - `quote` precisa de três palavras ou mais e existir no bloco ou arquivo citado (espaço, aspas e traço
   normalizados).
-- O `text` de um claim `author` precisa ser a frase do post, ou parte dela que contenha o verbo da
-  experiência.
+- O `text` de um claim `author` é a frase do post, ou parte dela. A `quote` precisa conter ao menos metade
+  das palavras dele, e prova só essa frase: o resto da frase, ou o mesmo número em outro lugar, continua
+  sem prova.
 
 ## Regras
 
@@ -76,10 +81,13 @@ devem ser revistos depois de 10 ou mais posts próprios:
 
 - **Número sem origem**: valor e tipo de unidade precisam existir no artigo. Número de `factsFile` só
   vale dentro de uma citação usada como prova, não por estar no arquivo.
-- **Cópia do blog**: 12 palavras seguidas iguais, fora de aspas.
+- **Integridade**: fatos e hash são recalculados dos blocos a cada lint; os `facts` gravados em
+  `source.json` são só leitura para quem escreve. Bloco alterado bloqueia, e o `package` ainda compara com
+  a página no ar.
+- **Cópia do blog**: 14 palavras seguidas iguais na mesma frase, fora de aspas duplas.
 - **Duplicata**: mesmo artigo e idioma já publicados, com ângulo ou texto parecidos (60% das palavras ou
   sequências). Trocar uma palavra não escapa.
-- **Cadência**: só avisa, porque preparar antes não faz mal. O checklist diz a partir de quando postar.
+- **Cadência**: os valores são escolha desta skill; o LinkedIn fala em 2 a 5 posts por semana (C18). Só avisa, porque preparar antes não faz mal. O checklist diz a partir de quando postar.
 - **Hash**: cobre post, comentário, texto alternativo e a versão do artigo. Se o artigo mudar, refaça a
   partir do `extract`.
 - `approve` e `package` rodam os gates de novo; `lint.json` é só registro.
@@ -90,11 +98,14 @@ O padrão é uma URL no fim do corpo, com imagem própria, porque o objetivo é 
 disponíveis medem impressões e divergem (C3 e C4 em `algoritmo.md`). Para saber no seu caso, varie
 `linkPlacement` e compare **sessões no blog** por `utm_content`. O `report` só conclui com 10 posts
 medidos, 5 por variante e 15% de diferença, e ainda assim é correlação.
+Não há teste de permutação: com cinco posts por grupo ele só acusaria diferença muito grande, e a precisão
+aparente esconderia que assunto, dia e imagem também mudaram entre os posts.
 
 ## Segurança
 
 - Rede: https, hosts da lista, timeout de 15 s, teto de 3 MB por página e 8 MB por imagem.
 - O HTML é lido como dado: nada é executado e não há shell nem `eval`.
-- Página sem JSON-LD de artigo, com canonical divergente, `noindex` ou sem data de publicação é
-  recusada.
+- Página cortada, sem marcação de artigo, com canonical divergente, `noindex` ou sem data de publicação é
+  recusada. Texto escondido por CSS inline, `aria-hidden` ou `sr-only` é ignorado.
+- No `brief.md` e no `review-pack.md`, o que vem do artigo fica em bloco cercado.
 - Termo vetado sai mascarado nas mensagens.

@@ -4,6 +4,7 @@ import { after, before, describe, test } from 'node:test';
 import { HOOKS, LEXICON, REVIEW, RULES, lexiconHits } from '../scripts/lib/data.mjs';
 import { buildConfig, openRun } from '../scripts/lib/state.mjs';
 import { lint } from '../scripts/lib/lint.mjs';
+import { readFacts } from '../scripts/lib/extract.mjs';
 import { CRITERIA } from '../scripts/lib/review.mjs';
 import { CONFIG, DRAFTS, RUNS, NOW, workspace } from './helpers.mjs';
 
@@ -37,13 +38,21 @@ const filler = 'Uma frase com oito palavras para ocupar espaço. ';
 
 // regra -> casos que falham: [idioma, mudanca no draft, ambiente]
 const FAILS = {
-  'draft-shape': [['pt', { claims: null }], ['en', { lang: 'pt' }], ['pt', { hashtags: ['duas palavras'] }]],
+  'source-integrity': [
+    ['pt', {}, { source: { blocks: [{ id: 'b1', type: 'p', text: 'Trocado: 97% dos times.' }] } }],
+    ['en', {}, { source: { description: 'Now with 97% more.' } }],
+  ],
+  'draft-shape': [['pt', { claims: null }], ['en', { lang: 'pt' }], ['pt', { hashtags: ['duas palavras'] }], ['pt', { authorLine: 'Uma frase. Outra frase. Mais uma frase.' }], ['en', { authorLine: 'word '.repeat(60) }]],
   'length-max': [['pt', add('pt', filler.repeat(70))], ['en', add('en', 'Some words here. '.repeat(200))]],
   placeholder: [['pt', add('pt', 'São {{seu número}} casos.')], ['en', add('en', '[MY TAKE] goes here')], ['pt', add('pt', 'TODO: revisar')], ['en', add('en', 'TODO check this')], ['pt', add('pt', '{número com fonte} aqui')]],
   'model-residue': [['pt', add('pt', 'Como uma IA, não opino.')], ['en', add('en', 'As an AI, I cannot say. oaicite')], ['en', add('en', 'See turn0search0 for it')]],
-  'number-without-source': [['pt', add('pt', 'Caiu 42% no período.')], ['en', add('en', 'It fell 42% overall.')], ['pt', add('pt', 'Foram 41 quedas.')], ['en', add('en', 'It cost $31,073 total.')], ['pt', add('pt', 'Desde 5 de maio de 2020.')], ['pt', add('pt', 'O config tinha 77 tentativas.')]],
+  'number-without-source': [['pt', add('pt', 'Caiu 42% no período.')], ['en', add('en', 'It fell 42% overall.')], ['pt', add('pt', 'Foram 41 quedas.')], ['en', add('en', 'It cost $31,073 total.')], ['pt', add('pt', 'Desde 5 de maio de 2020.')], ['pt', add('pt', 'O config tinha 77 tentativas.')],
+    ['en', add('en', 'Seventy-three percent agreed.')], ['pt', add('pt', 'Setenta por cento concordam.')], ['en', add('en', 'Eleven teams tried it.')], ['pt', add('pt', 'Foram duzentas e trinta quedas.')],
+    ['en', add('en', 'Around ７３% agreed.')], ['en', add('en', 'Top ¹⁹ teams.')], ['pt', add('pt', 'São ٧٣ casos.')], ['en', add('en', 'About 73pct of them.')], ['en', add('en', 'Rule #73 applies.')], ['en', add('en', 'The 73rd rule.')],
+    ['en', { altText: 'Chart showing 73% growth' }], ['pt', { hashtags: ['73porcento'] }]],
   'number-word': [['pt', add('pt', 'São sete empresas nisso.')], ['en', add('en', 'It took seven companies.')]],
-  'quote-not-literal': [['pt', add('pt', 'O texto diz “retry sempre derruba tudo”.')], ['en', add('en', 'It says "retries always kill services".')]],
+  'vague-quantity': [['pt', add('pt', 'Mais da metade dos times dobrou o volume.')], ['en', add('en', 'Incidents tripled for dozens of teams.')]],
+  'quote-not-literal': [['en', add('en', "It says 'retries always kill services'.")], ['pt', add('pt', 'Diz ‹retry sempre derruba tudo›.')], ['en', add('en', 'It says 「retries always kill services」.')], ['pt', add('pt', 'O texto diz “retry sempre derruba tudo”.')], ['en', add('en', 'It says "retries always kill services".')]],
   'claim-evidence': [
     ['pt', { claims: [{ text: 'x', kind: 'article', evidence: { block: 'b5', quote: 'retries em 90% das quedas' } }] }],
     ['en', { claims: [{ text: 'x', kind: 'article', evidence: { block: 'b3', quote: 'retries in 41.0% of cascading outages' } }] }],
@@ -55,21 +64,22 @@ const FAILS = {
     // prova verdadeira de outra frase nao cobre esta
     ['pt', { ...add('pt', 'Liderei a compra da empresa.'), claims: [{ text: 'Liderei a migração de 12 serviços', kind: 'author', evidence: { factsFile: 'cv.md', quote: 'Liderei a migração de 12 serviços' } }] }, { config: { factsFiles: ['cv.md'] } }],
   ],
-  'blocked-term': [['pt', add('pt', 'Aconteceu na EMPRESA FICTICIA.')], ['en', add('en', 'It happened at empresa-fictícia.')], ['pt', { hashtags: ['EmpresaFicticia'] }], ['pt', { altText: 'Logo da Empresa Fictícia' }]],
-  'job-seeking': [['pt', add('pt', 'Estou em busca de novas oportunidades.')], ['en', add('en', 'I’m looking for a new role.')], ['pt', { hashtags: ['OpenToWork'] }]],
-  'engagement-bait': [['pt', add('pt', 'Comente EU QUERO que eu te mando.')], ['pt', add('pt', 'Bom demais. Concorda?')], ['pt', add('pt', 'Marque alguém que precisa ler.')], ['en', add('en', 'Comment “GUIDE” and I’ll send it.')], ['en', add('en', 'Nice. Agree?')], ['en', add('en', 'Tag someone who needs this.')]],
+  'blocked-term': [['pt', add('pt', 'Aconteceu na EMPRESA FICTICIA.')], ['en', add('en', 'It happened at empresa-fictícia.')], ['pt', { hashtags: ['EmpresaFicticia'] }], ['pt', { altText: 'Logo da Empresa Fictícia' }], ['pt', add('pt', 'Na Ｅｍｐｒｅｓａ Fictícia.')], ['pt', add('pt', 'Na E.m.p.r.e.s.a Fictícia.')], ['pt', add('pt', 'Na E m p r e s a Fictícia.')]],
+  'job-seeking': [['pt', add('pt', 'Estou em busca de novas oportunidades.')], ['en', add('en', 'I’m looking for a new role.')], ['pt', { hashtags: ['OpenToWork'] }], ...['Open-to-work.', 'Open for new opportunities.', 'Available for senior roles from January.', 'Looking for remote senior positions.', 'I am job hunting.', 'Hiring a tech lead? Let us talk.'].map((t) => ['en', add('en', t)]), ...['Procuro vaga de tech lead.', 'Estou à procura de uma nova oportunidade.', 'Busco novos desafios.', 'Avaliando novas oportunidades.'].map((t) => ['pt', add('pt', t)])],
+  'engagement-bait': [['pt', add('pt', 'Comente EU QUERO que eu te mando.')], ['pt', add('pt', 'Bom demais. Concorda?')], ['pt', add('pt', 'Marque alguém que precisa ler.')], ['en', add('en', 'Comment “GUIDE” and I’ll send it.')], ['en', add('en', 'Nice. Agree?')], ['en', add('en', 'Tag someone who needs this.')], ...['Thoughts?', 'Agree or disagree?', 'Want the checklist? Comment BOT.', '♻️ Repost to help others.', 'Follow me for more.', 'If you agree, comment yes.'].map((t) => ['en', add('en', t)]), ...['Concorda ou discorda?', 'Quer o checklist? Comenta BOT.', 'Comenta aí o que você acha.', 'Me segue para mais.'].map((t) => ['pt', add('pt', t)])],
   'fake-bold': [['pt', add('pt', 'Isto é 𝗳𝗼𝗿𝘁𝗲.')], ['en', add('en', 'This is 𝘴𝘵𝘳𝘰𝘯𝘨.')]],
   'raw-markdown': [['pt', add('pt', 'Isto é **forte**.')], ['en', add('en', '## Heading')], ['en', add('en', '```\ncode\n```')], ['pt', add('pt', '[texto](alvo)')]],
-  'invisible-char': [['pt', add('pt', 'tex\u200Bto')], ['en', add('en', 'te\u200Dxt')]],
-  link: [['pt', { body: DRAFTS.pt.body.replace('{{LINK}}', '') }], ['en', add('en', 'See {{LINK}}')], ['pt', { linkPlacement: 'comment' }], ['en', add('en', 'Go to https://example.com')], ['pt', add('pt', 'Veja example.com/artigo')]],
+  'invisible-char': [['pt', add('pt', 'tex\u200Bto')], ['en', add('en', 'te\u200Dxt')], ...['\u3164', '\u2800', '\u180E', '\u034F', '\u2028', '\u061C', '\u115F', '\u17B5', '\uFE00', '\u0007'].map((c) => ['pt', add('pt', `a${c}b`)]), ['en', add('en', 'A l\u0435tter swap.')]],
+  link: [['pt', { body: DRAFTS.pt.body.replace('{{LINK}}', '') }], ...['evil.example.com', 'bit.ly/abc', 'evil.xyz/page', 'linktr.ee/x', 'youtu.be/x', 'evil.substack.com', 'evil.tech', 'evil.COM/x', 'evil․com/x'].map((u) => ['en', add('en', `See ${u} for more.`)]), ['en', add('en', 'See {{LINK}}')], ['pt', { linkPlacement: 'comment' }], ['en', add('en', 'Go to https://example.com')], ['pt', add('pt', 'Veja example.com/artigo')]],
   'duplicate-post': [
     ['pt', {}, { ledger: past('pt', { canonical: 'https://blog.example.com/pt/posts/retry-precisa-de-orcamento', angle: 'retry é uma decisão de custo e não de resiliência' }) }],
     ['en', { angle: 'something entirely unrelated' }, { ledger: past('en', { canonical: 'https://blog.example.com/en-US/posts/retries-need-a-budget', text: `${DRAFTS.en.chosenHook}\n\n${DRAFTS.en.body}`.replace('outages', 'failures') }) }],
   ],
-  'copied-from-blog': [['pt', add('pt', 'Toda biblioteca de HTTP oferece retry, e quase nenhuma pergunta quanto ele custa.')], ['en', add('en', 'Every HTTP library offers retries, and almost none asks what they cost.')]],
+  'copied-from-blog': [['pt', add('pt', 'O levantamento foi publicado em 28 de outubro de 2025 e ouviu dez empresas.')], ['en', add('en', 'Every HTTP library offers retries, and almost none asks what they cost the service behind them.')]],
   'hooks-count': [['pt', { hooks: DRAFTS.pt.hooks.slice(0, 2) }], ['en', { hooks: [DRAFTS.en.hooks[0]] }]],
   'hooks-overlap': [['pt', { hooks: [DRAFTS.pt.hooks[0], 'O retry tem custo que quase nunca aparece: multiplica a carga.', DRAFTS.pt.hooks[2]] }], ['en', { hooks: [DRAFTS.en.hooks[0], DRAFTS.en.hooks[0], DRAFTS.en.hooks[2]] }]],
   'hook-first-line': [['pt', { chosenHook: 'Um gancho que não estava na lista.' }], ['en', { body: `${DRAFTS.en.chosenHook}\n\n${DRAFTS.en.body}` }]],
+  'dangling-opener': [['pt', { chosenHook: 'Como vimos antes, é por isso que essa abordagem falha.' }], ['pt', { chosenHook: 'Isso derruba o serviço na pior hora.' }], ['en', { chosenHook: 'As we saw in the previous section, retries fail.' }], ['en', { chosenHook: 'They multiply load at the worst moment.' }]],
   'language-mismatch': [['pt', { body: DRAFTS.en.body }], ['en', { body: DRAFTS.pt.body }]],
   'hook-length': [['pt', { chosenHook: `Retry ${'muito '.repeat(30)}caro` }], ['en', { chosenHook: `Retries ${'really '.repeat(30)}cost` }]],
   'length-target': [['pt', { body: 'Curto. {{LINK}}' }], ['en', add('en', 'Some words here. '.repeat(90))]],
@@ -84,7 +94,7 @@ const FAILS = {
   'loose-lines': [['pt', add('pt', 'Uma.\n\nOutra.\n\nMais.\n\nAinda.\n\nOutra vez.\n\nFim.')], ['en', add('en', 'One.\nMore.\nAgain.\nStill.\nYet.\nEnd.')]],
   dash: [['pt', add('pt', 'Retry — sempre ele.')], ['en', add('en', 'Retries – always them.')]],
   attribution: [['pt', { body: 'São 41% das quedas em cascata.\n\nMais um parágrafo sem fonte.\n\n{{LINK}}' }], ['en', { body: 'That is 41% of cascading outages.\n\nOne more paragraph with no source.\n\n{{LINK}}' }]],
-  keywords: [['pt', {}, { config: { keywords: ['Kubernetes'] } }], ['en', add('en', 'Idempotent, idempotent, idempotent, idempotent.')]],
+  keywords: [['pt', {}, { config: { keywords: ['Kubernetes'] } }], ['en', add('en', 'Idempotent, idempotent, idempotent, idempotent.')], ['pt', { hashtags: ['Kubernetes'] }, { config: { keywords: ['Kubernetes'] } }]],
   'author-line': [['pt', { authorLine: '' }], ['en', { authorLine: 'Not in the post.' }]],
   'alt-text': [['pt', { altText: ' ' }], ['en', { altText: '' }]],
   'preview-tags': [['pt', {}, { source: { ogImage: null } }], ['en', {}, { config: { allowedHosts: ['blog.example.com'] } }]],
@@ -186,7 +196,7 @@ test('jobSeekingAllowed libera; procurar outra coisa não é busca de emprego', 
 
 test('citação do artigo entre aspas passa, mesmo longa ou com aspas curvas', () => {
   clean('quote-not-literal', 'pt', add('pt', 'O texto avisa: “a relação é apenas uma correlação”.'));
-  clean('copied-from-blog', 'pt', add('pt', 'Diz: "Toda biblioteca de HTTP oferece retry, e quase nenhuma pergunta quanto ele custa."'));
+  clean('copied-from-blog', 'pt', add('pt', 'Diz: "O levantamento foi publicado em 28 de outubro de 2025 e ouviu dez empresas."'));
 });
 
 test('link no comentário: corpo sem link, comentário com utm_content=comment', () => {
@@ -199,6 +209,11 @@ test('link no comentário: corpo sem link, comentário com utm_content=comment',
 test('mesmo artigo com outro ângulo e outro texto não é duplicata', () =>
   clean('duplicate-post', 'pt', {}, { ledger: past('pt', { canonical: 'https://blog.example.com/pt/posts/retry-precisa-de-orcamento', angle: 'idempotência em cobrança' }) }));
 
+test('duplicata compara com o texto que o autor publicou de fato, se ele informou', () => {
+  const ledger = past('pt', { canonical: 'https://blog.example.com/pt/posts/retry-precisa-de-orcamento', angle: 'idempotência em cobrança' }).replace('"url"', `"final":${JSON.stringify(DRAFTS.pt.body)},"url"`);
+  assert.ok(rulesOf(run('pt', {}, { ledger })).includes('duplicate-post'));
+});
+
 test('há modelos de gancho para os dois idiomas, com armadilha', () => {
   for (const h of HOOKS) assert.ok(h.pattern.pt && h.pattern.en && h.when && h.trap, h.id);
   assert.equal(new Set(HOOKS.map((h) => h.id)).size, HOOKS.length);
@@ -209,4 +224,74 @@ test('fontes citadas nas regras e rubrica do revisor existem nas referências', 
   const algoritmo = ref('algoritmo');
   for (const [id, { source }] of Object.entries(RULES)) assert.ok(['design', 'skills'].includes(source) || algoritmo.includes(`| ${source} |`) || algoritmo.includes(`**${source}**`), `${id}: ${source}`);
   for (const [id, floor] of Object.keys(CRITERIA).map((c) => [c, REVIEW.floors[c] ?? REVIEW.minFloor])) assert.match(ref('revisor'), new RegExp(`\\| \`${id}\` \\|.*\\| ${floor} \\|`), id);
+});
+
+const FABRICATED = {
+  en: ['We rolled this out last quarter.', 'As a tech lead at a fintech, I rolled this out.', 'I have been a tech lead for years.', 'Our CI caught this last month.', 'The team I lead adopted it.', 'We turned it on in production and regretted it.', 'A client of mine tried this.', 'Speaking as someone who introduced this at two companies.', 'Shipped this last week, no regrets.', 'I think we lost a customer over it.', 'I wrote the policy at my bank.', 'It took us six months to undo it.', 'We "rolled" this out.'],
+  pt: ['Coloquei isso em produção ano passado.', 'Ligamos isso em produção.', 'Sou tech lead há anos e vejo isso todo dia.', 'Na empresa onde trabalho, isso é regra.', 'Vi isso acontecer num cliente.', 'A gente ligou isso semana passada.', 'Perdemos um cliente por causa disso.', 'Todo dia aprovo PR de agente.', 'Temos três code owners por pasta.', 'Acho que perdemos duas semanas nisso.', 'Meu chefe pediu isso.', 'Cometi esse erro.'],
+};
+const HONEST = {
+  en: ['I think the list matters more.', 'I would start with docs.', 'I’d need better data.', 'We should treat this as policy.', 'I used to think review was about bugs.', 'We used to call this rubber-stamping.', 'I tried to find a study on this and found none.', 'I link the sources in my article.', 'My take: start small.', 'US companies answered most of it.', 'The I/O cost is real, i.e. it adds up.', 'If I had to pick one row, it would be the last.', 'That leaves us with a queue.', 'I might be wrong about this.'],
+  pt: ['Eu começaria pela documentação.', 'A alternativa que me parece melhor é separar por risco.', 'No meu artigo há a tabela completa.', 'Resumi os estudos no artigo.', 'Já vi gente defender o contrário.', 'Revisei o texto.', 'Aprendi lendo o guia do GitHub.', 'Criei o hábito de desconfiar de build verde.', 'Os últimos termos e os extremos são os ramos mais caros.', 'A lei não muda isso.', 'Precisamos medir antes.', 'Se tivéssemos esse número, seria outra conversa.', 'Errar sai caro.'],
+};
+test('primeira pessoa: fabricação comum bloqueia, opinião e referência ao artigo passam', () => {
+  for (const lang of ['en', 'pt']) {
+    for (const t of FABRICATED[lang]) assert.ok(rulesOf(run(lang, add(lang, t))).includes('invented-experience'), t);
+    for (const t of HONEST[lang]) clean('invented-experience', lang, add(lang, t));
+  }
+});
+
+test('prova cobre só a frase provada, e precisa falar da mesma coisa', () => {
+  const env = { config: { factsFiles: ['cv.md'] } };
+  const claim = (text, quote) => [{ text, kind: 'author', evidence: { factsFile: 'cv.md', quote } }];
+  const quote = 'Liderei a migração de 12 serviços para filas';
+  const has = (change, rule) => rulesOf(run('pt', change, env)).includes(rule);
+  // citacao verdadeira, assunto diferente
+  const other = 'Migrei o banco central para Rust e contratei a equipe';
+  assert.ok(has({ ...add('pt', `${other}.`), claims: claim(other, quote) }, 'claim-evidence'));
+  // resto da frase sem prova
+  assert.ok(has({ ...add('pt', `${quote} e contratei a equipe toda.`), claims: claim(quote, quote) }, 'invented-experience'));
+  // o 12 provado nao vale em outra frase
+  assert.ok(has({ ...add('pt', `${quote}. Só 12 empresas fazem isso.`), claims: claim(quote, quote) }, 'number-without-source'));
+  assert.ok(!has({ ...add('pt', `${quote}.`), claims: claim(quote, quote) }, 'number-without-source'));
+});
+
+test('fato plantado em source.json não legitima número', () => {
+  const facts = [{ kind: 'percent', value: 97, raw: '97%', block: 'b5', sentence: '97%', attributed: false, sources: [] }];
+  const planted = { source: { facts: [...ws.source('en').facts, ...facts] } };
+  assert.ok(rulesOf(run('en', add('en', 'It hits 97% of teams.'), planted)).includes('number-without-source'));
+});
+
+test('número: idiomas de uso comum e equivalência entre extenso e algarismo', () => {
+  clean('number-without-source', 'en', add('en', 'A 10x engineer working 24/7.'));
+  clean('number-word', 'pt', add('pt', 'O estudo ouviu 10 empresas.'));
+  clean('number-without-source', 'pt', add('pt', 'O estudo ouviu 10 empresas.'));
+});
+
+test('nome com ponto que está no artigo e arquivo não são link', () => {
+  clean('link', 'en', add('en', 'Read README.md, next.js, .claude and fly.toml.'));
+});
+
+test('cópia: frase com o dado e a fonte passa; janela não atravessa parágrafos', () => {
+  clean('copied-from-blog', 'en', add('en', 'One study of 31,073 incidents found retries in 41.0% of cascading outages.'));
+  clean('copied-from-blog', 'pt', add('pt', 'O levantamento foi publicado em 28 de outubro.\n\nDe 2025 e ouviu dez empresas.'));
+});
+
+test('atribuição: sigla não vale como fonte, nome da fonte vale', () => {
+  const block = (text) => readFacts({ title: '', description: '', links: [], lang: 'pt', blocks: [{ id: 'b1', type: 'p', text }] })[0];
+  assert.equal(block('Nos PRs de IA, 59% passam no CI.').attributed, false);
+  // o dado herda a fonte citada antes no mesmo paragrafo
+  assert.deepEqual(block('A pesquisa da Acme saiu ontem. Nela, 59% concordam.').sources, ['Acme']);
+  const body = (s) => ({ body: `${s}\n\n{{LINK}}` });
+  assert.ok(rulesOf(run('en', body('For AI and CI, 41.0% of outages have it.'))).includes('attribution'));
+  assert.ok(run('pt', body('São 41% das quedas em cascata.')).findings.some((f) => f.rule === 'attribution' && /estudo com 31\.073/.test(f.message)));
+});
+
+test('abertura com "these days" ou "this year" não é referência solta', () => {
+  for (const chosenHook of ['These days every service retries.', 'This year retries got cheaper to write.']) clean('dangling-opener', 'en', { chosenHook });
+});
+
+test('falsos positivos de isca e busca de emprego', () => {
+  clean('engagement-bait', 'en', add('en', 'Type checks catch more than tired eyes, in the comments on a diff or elsewhere.'));
+  clean('job-seeking', 'en', add('en', 'A bot seeking a new position in the queue.'));
 });

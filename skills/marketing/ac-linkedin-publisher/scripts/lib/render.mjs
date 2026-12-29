@@ -1,6 +1,7 @@
 // draft.json + source.json -> texto final. A URL e sempre montada aqui, nunca pela IA.
 import { basename } from 'node:path';
-import { norm, sha256 } from './text.mjs';
+import { RULES } from './data.mjs';
+import { norm, sentences, sha256 } from './text.mjs';
 
 export const LINK_TOKEN = '{{LINK}}';
 
@@ -29,7 +30,8 @@ export function render(draft, source, config, runName) {
   return { post, comment, altText, link, prose: template.replaceAll(LINK_TOKEN, ''), hash };
 }
 
-export const approvalCode = (hash) => hash.slice(0, 8);
+/** So o preview mostra o codigo; ele nao e o comeco do hash, que aparece em outros arquivos. */
+export const approvalCode = (hash) => sha256(`approve:${hash}`).slice(0, 8);
 
 /** Problemas de forma do draft; com qualquer um, nao da para renderizar. */
 export function draftProblems(d, source) {
@@ -41,6 +43,8 @@ export function draftProblems(d, source) {
   if (!Array.isArray(d.hashtags) || d.hashtags.some((h) => typeof h !== 'string' || !/^#?[\p{L}\p{N}_]+$/u.test(h))) out.push('hashtags precisa ser lista de palavras sem espaço');
   if (!['body', 'comment'].includes(d.linkPlacement)) out.push('linkPlacement aceita body ou comment');
   if (d.lang !== source.lang) out.push(`lang do draft (${d.lang}) difere do artigo (${source.lang})`);
+  const { maxSentences, maxChars } = RULES['author-line'];
+  if (typeof d.authorLine === 'string' && (d.authorLine.length > maxChars || sentences(d.authorLine).length > maxSentences)) out.push(`authorLine aceita até ${maxSentences} frases e ${maxChars} caracteres`);
   if (!Array.isArray(d.claims) || d.claims.some((c) => typeof c?.text !== 'string' || !['article', 'author', 'opinion'].includes(c.kind))) out.push('claims precisa ser lista de {text, kind: article|author|opinion, evidence}');
   return out;
 }

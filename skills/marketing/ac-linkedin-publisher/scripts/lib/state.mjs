@@ -1,4 +1,4 @@
-// Estado fora do repo: $AC_LINKEDIN_HOME ou ~/.ac-linkedin (config, ledger, runs).
+// Estado fora do repo: $LINKEDIN_PUBLISHER_HOME ou ~/.ac-linkedin (config, ledger, runs).
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -8,9 +8,9 @@ import { fold } from './text.mjs';
 export const LANGS = ['pt', 'en'];
 export const PLACEMENTS = ['body', 'comment'];
 
-export const home = () => resolve(process.env.AC_LINKEDIN_HOME || join(homedir(), '.ac-linkedin'));
+export const home = () => resolve(process.env.LINKEDIN_PUBLISHER_HOME || join(homedir(), '.ac-linkedin'));
 /** Caminho da config: absoluto, ~/... ou relativo a pasta de estado. */
-export const userPath = (p) => (p.startsWith('~') ? join(homedir(), p.slice(1)) : resolve(home(), p));
+export const userPath = (p, base = home()) => (/^~(?:[\\/]|$)/.test(p) ? join(homedir(), p.slice(1)) : resolve(base, p));
 
 export function readJson(file) {
   let raw;
@@ -79,6 +79,16 @@ export function loadConfig() {
   return c;
 }
 
+/** Texto da linha de comando -> valor do campo. `add` acrescenta em campo de lista. */
+export function setConfigField(config, field, text, add) {
+  const current = DEFAULTS[field];
+  if (current === undefined || (typeof current === 'object' && !Array.isArray(current))) throw new LiError(`campo desconhecido: ${field}`);
+  if (Array.isArray(current)) return { ...config, [field]: [...new Set([...(add ? config[field] : []), ...splitList(text)])] };
+  if (add) throw new LiError(`${field} não é lista: use "config set"`);
+  return { ...config, [field]: typeof current === 'number' ? Number(text) : typeof current === 'boolean' ? { true: true, false: false }[text] : text };
+}
+export const splitList = (v) => (v ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+
 /** Termos vetados da config e do arquivo (um por linha, # comenta). */
 export function blockedTerms(config) {
   const fromFile = config.blockedTermsFile ? readText(userPath(config.blockedTermsFile)).split(/\r?\n/) : [];
@@ -123,18 +133,24 @@ export function appendLedger(event) {
   appendFileSync(ledgerFile(), `${JSON.stringify(event)}\n`);
 }
 
+function ledgerEvents() {
+  if (!existsSync(ledgerFile())) return [];
+  return readFileSync(ledgerFile(), 'utf8').split('\n').flatMap((line, i) => {
+    if (!line.trim()) return [];
+    try { return [JSON.parse(line)]; } catch { throw new LiError(`ledger.jsonl corrompido na linha ${i + 1}`); }
+  });
+}
+/** URLs canonicas que o usuario dispensou. */
+export const skippedUrls = () => new Set(ledgerEvents().filter((e) => e.type === 'skipped').map((e) => e.canonical));
+
 /** Um registro por texto preparado, com publicacao e metricas dobradas dentro. Ordem de preparo. */
 export function readLedger() {
-  if (!existsSync(ledgerFile())) return [];
   const posts = new Map();
-  readFileSync(ledgerFile(), 'utf8').split('\n').forEach((line, i) => {
-    if (!line.trim()) return;
-    let e;
-    try { e = JSON.parse(line); } catch { throw new LiError(`ledger.jsonl corrompido na linha ${i + 1}`); }
+  for (const e of ledgerEvents()) {
     if (e.type === 'prepared') posts.set(e.hash, { ...e, preparedAt: e.at });
-    else if (e.type === 'published' && posts.has(e.hash)) Object.assign(posts.get(e.hash), { publishedAt: e.at, postUrl: e.url });
+    else if (e.type === 'published' && posts.has(e.hash)) Object.assign(posts.get(e.hash), { publishedAt: e.at, postUrl: e.url, final: e.final });
     else if (e.type === 'metrics' && posts.has(e.hash)) posts.get(e.hash).metrics = { ...posts.get(e.hash).metrics, ...e.metrics };
-  });
+  }
   return [...posts.values()];
 }
 export const publishedPosts = (ledger) => ledger.filter((p) => p.publishedAt).sort((a, b) => a.publishedAt.localeCompare(b.publishedAt));

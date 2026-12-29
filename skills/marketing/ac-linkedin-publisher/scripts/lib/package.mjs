@@ -42,7 +42,7 @@ export async function verifyLive(source, config, fetchImpl, now) {
   return { image: body, info, warnings: imageWarnings(info) };
 }
 
-const checklist = ({ run, rendered, info, warnings, next }) => `# Checklist de publicação
+const checklist = ({ run, rendered, utm, info, warnings, next }) => `# Checklist de publicação
 
 Quem publica é você, na sua conta. A skill não posta.
 
@@ -50,8 +50,9 @@ ${next ? `- [ ] Espere até ${next.toISOString().slice(0, 16)}Z (cadência confi
 - [ ] Anexar \`image.${info.ext}\` e colar \`alt.txt\` como texto alternativo
 - [ ] Conferir se a primeira linha aparece inteira antes do "ver mais"
 ${rendered.comment ? '- [ ] Logo depois, publicar `first-comment.txt` como primeiro comentário\n' : '- [ ] Conferir se o link abre o artigo certo\n'}- [ ] Responder você mesmo aos comentários
-- [ ] Registrar: \`published ${run.name} --url <url do post>\`
+- [ ] Registrar: \`published ${run.name} --url <url do post>\` (mudou o texto na hora? salve o publicado e acrescente \`--final <arquivo>\`)
 - [ ] Depois de alguns dias: \`metrics ${run.name} --impressions N --reactions N --comments N --sessions N\`
+  Sessões: no analytics do blog, filtre \`utm_source=${utm.get('utm_source')}\` e \`utm_campaign=${utm.get('utm_campaign')}\`
 ${warnings.map((w) => `\nAviso: ${w}\n`).join('')}`;
 
 export function writePackage(run, rendered, live, next) {
@@ -62,7 +63,7 @@ export function writePackage(run, rendered, live, next) {
     ...(rendered.comment && { 'first-comment.txt': rendered.comment }),
     [`image.${live.info.ext}`]: live.image,
     'alt.txt': rendered.altText,
-    'checklist.md': checklist({ run, rendered, ...live, next }),
+    'checklist.md': checklist({ run, rendered, utm: new URL(rendered.link).searchParams, ...live, next }),
   };
   for (const [name, content] of Object.entries(files)) writeFile(join(dir, name), content);
   return { dir, files: Object.keys(files) };

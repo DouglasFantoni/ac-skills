@@ -1,0 +1,5 @@
+{
+  "env": {
+    "LINKEDIN_PUBLISHER_HOME": { "description": "pasta de estado (config, ledger, runs); padrão ~/.ac-linkedin" }
+  }
+}

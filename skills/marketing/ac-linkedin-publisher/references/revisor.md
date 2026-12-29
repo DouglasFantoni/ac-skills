@@ -18,7 +18,7 @@ claims do artigo, para não ancorar a opinião.
 |---|---|---|
 | `gancho-honesto` | O gancho promete só o que o post entrega? | 4 |
 | `uma-ideia` | Há uma única ideia, do começo ao fim? | 3 |
-| `senioridade` | Há decisão, alternativa descartada, trade-off, custo ou limite? | 3 |
+| `senioridade` | Há decisão, alternativa descartada, trade-off, custo ou limite? | 4 |
 | `fidelidade` | Os números estão no contexto certo? Correlação virou causa? A ressalva sumiu? | 4 |
 | `naturalidade` | Soa como gente, no idioma do post? | 3 |
 | `vale-sozinho` | Vale sem clique e ainda dá motivo para abrir o artigo? | 3 |
@@ -33,7 +33,8 @@ Escala: 5 sem ressalva, 4 bom com detalhe a ajustar, 3 aceitável, 2 fraco, 1 fa
   autor diante de um recrutador.
 - `minor`: melhora o texto, mas não o invalida.
 
-Todo achado traz trecho literal e correção concreta.
+Todo achado traz correção concreta e trecho literal de 3 palavras ou mais. O trecho sai do post; só
+`fidelidade` pode citar o artigo.
 
 ## Quem decide é o código
 

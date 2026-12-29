@@ -20,13 +20,13 @@ export function readSitemap(xml, config) {
   return [...entries].map(([key, lastmod]) => ({ key, lastmod })).sort((a, b) => b.lastmod.localeCompare(a.lastmod));
 }
 
-export async function discover({ config, ledger, fetchImpl, lang, all }) {
+export async function discover({ config, ledger, skipped, fetchImpl, lang, all }) {
   const opts = { allowedHosts: config.allowedHosts, fetchImpl };
   const entries = readSitemap((await get(config.sitemapUrl, opts)).body.toString('utf8'), config);
   const known = new Set(entries.map((e) => e.key));
   const status = (key) => {
     const posts = ledger.filter((p) => p.canonical === key);
-    return posts.some((p) => p.publishedAt) ? 'published' : posts.length ? 'prepared' : 'pending';
+    return posts.some((p) => p.publishedAt) ? 'published' : posts.length ? 'prepared' : skipped.has(key) ? 'skipped' : 'pending';
   };
   const wanted = all ? entries : entries.filter((e) => status(e.key) === 'pending');
   const seen = new Set();

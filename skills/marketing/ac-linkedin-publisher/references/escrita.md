@@ -24,7 +24,9 @@ não se elogie: o lint barra o pedido, e o resto o revisor pega.
 
 ## Estrutura que costuma funcionar
 
-1. **Gancho** (`chosenHook`): uma frase completa, até 140 caracteres, que já entrega a posição.
+1. **Gancho** (`chosenHook`): uma frase completa, até 140 caracteres, que já entrega a posição. Abra pela
+   dor de quem lê (a fila de revisão que não anda), não pela técnica (o recurso novo da ferramenta). Nada
+   de referência solta: "isso", "como vimos" e "eles" não significam nada para quem chega pelo feed.
 2. **Contexto**: o fato ou situação, com a fonte perto do número.
 3. **Critério**: a decisão, a alternativa e o custo. Três a cinco itens curtos ajudam se forem
    paralelos; use `•`, não Markdown.
@@ -48,16 +50,22 @@ do que o post entrega.
 - Mantenha a unidade: porcentagem, pontos percentuais, moeda e contagem não se misturam.
 - Diga de quem é o dado, no mesmo parágrafo ou no vizinho.
 - Preserve a ressalva: correlação, amostra pequena, pesquisa de fornecedor.
+- Vale também para número por extenso, texto alternativo e hashtag. "Metade", "a maioria" e "dobrou"
+  geram aviso se o artigo não disser isso.
 - Contagem da sua própria lista ("3 decisões") também é barrada em algarismo, porque o script não sabe
-  distinguir. Escreva por extenso ou reformule.
+  distinguir. Escreva por extenso (até dez, só avisa) ou reformule.
 
 ## Primeira pessoa
 
+Toda frase em primeira pessoa é barrada, menos as formas de opinião, de condicional e de referência ao
+próprio artigo listadas em `allowedFirstPerson`, nos léxicos de `data/`.
+
 | Tipo | Exemplo | Precisa de |
 |---|---|---|
-| Opinião | "acho que vale medir antes" | nada, mas tem de ser defensável |
-| Experiência | "liderei a migração" | claim `author` com citação literal de um `factsFile` |
-| Frase do usuário | o que ele escreveu na conversa | `authorLine` + `authorLineSource: "user"` |
+| Opinião | "acho que vale medir antes", "eu começaria por", "me parece" | nada, mas tem de ser defensável |
+| Artigo | "no meu artigo", "resumi os estudos" | nada |
+| Experiência | "liderei a migração" | claim `author` com citação literal de um `factsFile`, no idioma do post e sobre a mesma coisa |
+| Frase do usuário | o que ele escreveu na conversa | `authorLine` (até duas frases) + `authorLineSource: "user"` |
 
 Sem prova, reescreva em terceira pessoa ou no impessoal: "um time que…", "o custo aparece quando…".
 
@@ -72,6 +80,21 @@ Sem prova, reescreva em terceira pessoa ou no impessoal: "um time que…", "o cu
 - Se houver `voiceFile`, imite o que ele mostra e respeite o que o autor nunca faz. Sem ele, não diga
   que o texto está na voz do usuário.
 - Nada de promessa de texto "indetectável": o objetivo é ser bom e verdadeiro.
+
+## Voz do autor
+
+Para montar o `voiceFile`, peça de 3 a 5 textos que o usuário escreveu sozinho (posts, mensagens longas,
+README), no idioma do post. Leia e escreva um arquivo curto com:
+
+1. **Como ele abre e fecha** um texto, com um exemplo literal de cada.
+2. **Ritmo**: tamanho médio de frase e de parágrafo, uso de lista.
+3. **Palavras e construções que repete**, com exemplos.
+4. **Como discorda e como admite dúvida**, com exemplo.
+5. **O que nunca faz**: gíria, emoji, exclamação, pergunta no fim, superlativo. Ausência em amostra pequena
+   é provisória: marque como "não vi" e confirme com ele.
+
+Mostre o arquivo, corrija com ele, salve fora do repo e registre com `config set voiceFile <arquivo>`.
+Quando o `brief` trouxer "O que o autor mudou nos últimos posts", trate como regra de voz mais recente.
 
 ## Imagem
 

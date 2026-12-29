@@ -91,8 +91,8 @@ export const CONFIG = {
 /** Cria a pasta de estado e devolve atalhos. Lembre de chamar close(). */
 export function workspace({ config = {}, fetchImpl = fakeFetch(), now = NOW } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'ac-li-'));
-  const previous = process.env.AC_LINKEDIN_HOME;
-  process.env.AC_LINKEDIN_HOME = dir;
+  const previous = process.env.LINKEDIN_PUBLISHER_HOME;
+  process.env.LINKEDIN_PUBLISHER_HOME = dir;
   const ws = {
     dir,
     file: (...p) => join(dir, ...p),
@@ -132,8 +132,8 @@ export function workspace({ config = {}, fetchImpl = fakeFetch(), now = NOW } = 
     now,
     deps: {},
     close() {
-      if (previous === undefined) delete process.env.AC_LINKEDIN_HOME;
-      else process.env.AC_LINKEDIN_HOME = previous;
+      if (previous === undefined) delete process.env.LINKEDIN_PUBLISHER_HOME;
+      else process.env.LINKEDIN_PUBLISHER_HOME = previous;
       rmSync(dir, { recursive: true, force: true });
     },
   };

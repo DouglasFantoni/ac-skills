@@ -2,12 +2,13 @@
 import { blocked } from './errors.mjs';
 import { findAll, parseHtml, textOf } from './html.mjs';
 import { parseNumbers } from './numbers.mjs';
-import { fold, norm, properNames, sentences, sha256 } from './text.mjs';
+import { clean, fold, norm, properNames, sentences, sha256 } from './text.mjs';
 
 const ARTICLE_TYPES = new Set(['BlogPosting', 'Article', 'NewsArticle', 'TechArticle']);
 const SKIP = new Set('script style noscript template button nav svg form aside time iframe video audio'.split(' '));
 const CONTAINERS = new Set('p div section blockquote figure figcaption header footer main article dl dt dd details summary ul ol table thead tbody tfoot'.split(' '));
-const clean = (s) => s.replace(/\s+/g, ' ').trim();
+// texto que o leitor nao ve nao pode virar fato
+const isHidden = ({ hidden, style, class: cls, 'aria-hidden': aria }) => hidden !== undefined || aria === 'true' || /display:none|visibility:hidden|font-size:0(?![.\d])|opacity:0(?![.\d])/i.test((style ?? '').replace(/\s+/g, '')) || /(?:^|\s)(?:sr-only|visually-hidden)(?:\s|$)/.test(cls ?? '');
 
 export const langOf = (tag) => String(tag ?? '').toLowerCase().split('-')[0];
 
@@ -21,7 +22,7 @@ export function canonicalKey(url) {
 export function readMeta(root) {
   const metas = findAll(root, (n) => n.tag === 'meta');
   const links = findAll(root, (n) => n.tag === 'link');
-  const meta = (key) => metas.find((n) => (n.attrs.property ?? n.attrs.name) === key)?.attrs.content?.trim() || null;
+  const meta = (key) => clean(metas.find((n) => (n.attrs.property ?? n.attrs.name) === key)?.attrs.content || '') || null;
   const ld = findAll(root, (n) => n.tag === 'script' && n.attrs.type === 'application/ld+json').flatMap((n) => {
     try {
       const data = JSON.parse(textOf(n));
@@ -33,15 +34,16 @@ export function readMeta(root) {
   return {
     canonical: links.find((n) => n.attrs.rel === 'canonical')?.attrs.href ?? null,
     lang: findAll(root, (n) => n.tag === 'html')[0]?.attrs.lang ?? posting?.inLanguage ?? null,
-    title: posting?.headline ?? meta('og:title'),
-    description: posting?.description ?? meta('description'),
+    // uma linha so: titulo com quebra poderia forjar uma secao no brief
+    title: clean(String(posting?.headline ?? meta('og:title') ?? '')),
+    description: clean(String(posting?.description ?? meta('description') ?? '')),
     published: posting?.datePublished ?? meta('article:published_time'),
-    tags: metas.filter((n) => n.attrs.property === 'article:tag').map((n) => n.attrs.content),
+    tags: metas.filter((n) => n.attrs.property === 'article:tag').map((n) => clean(n.attrs.content ?? '')),
     ogTitle: meta('og:title'),
     ogImage: meta('og:image'),
     ogImageAlt: meta('og:image:alt'),
     alternates: links.filter((n) => n.attrs.rel === 'alternate' && n.attrs.hreflang && n.attrs.hreflang !== 'x-default').map((n) => ({ lang: n.attrs.hreflang, url: n.attrs.href })),
-    author: (typeof author === 'string' ? author : author?.name) ?? meta('author'),
+    author: clean(String((typeof author === 'string' ? author : author?.name) ?? meta('author') ?? '')),
     isArticle: Boolean(posting) || meta('og:type') === 'article',
     noindex: /noindex/i.test(meta('robots') ?? ''),
   };
@@ -71,7 +73,7 @@ function readBlocks(article, meta) {
   const visit = (node, type) => {
     if (typeof node === 'string') { text += node; return; }
     const { tag, attrs, children } = node;
-    if (SKIP.has(tag) || attrs.hidden !== undefined) return;
+    if (SKIP.has(tag) || isHidden(attrs)) return;
     if (tag === 'br') { text += ' '; return; }
     if (tag === 'pre') {
       flush(type);
@@ -96,21 +98,25 @@ function readBlocks(article, meta) {
   return { blocks, links };
 }
 
-function readFacts(blocks, links, lang) {
+/** Fatos do texto do artigo. `sources` diz de quem e o dado: links do bloco e a primeira frase dele que cita alguem. */
+export function readFacts({ title, description, blocks, links, lang }) {
   const facts = [];
-  for (const b of blocks) {
+  const head = [title, description].map((text) => ({ id: 'meta', type: 'p', text }));
+  for (const b of [...blocks, ...head]) {
     if (b.type === 'code') continue;
-    const anchors = links.filter((l) => l.block === b.id).map((l) => l.text);
-    for (const s of b.type === 'row' ? [b.text] : sentences(b.text)) {
-      const names = [...new Set(properNames(s))];
-      for (const n of parseNumbers(s, lang)) {
-        const { index, length, ...rest } = n;
-        facts.push({ id: `f${facts.length + 1}`, ...rest, block: b.id, sentence: s, attributed: names.length > 0 || anchors.length > 0, sources: [...names, ...anchors] });
-      }
+    const parts = b.type === 'row' ? [b.text] : sentences(b.text);
+    // sigla (PRs, CI, IA) nao e fonte
+    const named = parts.map((s) => properNames(s).filter((n) => !/^\p{Lu}{2,}s?$/u.test(n))).find((n) => n.length) ?? [];
+    const sources = [...new Set([...links.filter((l) => l.block === b.id).map((l) => l.text), ...named])];
+    for (const s of parts) {
+      for (const { index, length, ...n } of parseNumbers(s, lang)) facts.push({ id: `f${facts.length + 1}`, ...n, block: b.id, sentence: s, attributed: sources.length > 0, sources });
     }
   }
   return facts;
 }
+
+/** Versao do texto extraido. O lint recalcula para notar source.json editado. */
+export const sourceHash = ({ title, description, published, blocks }) => sha256([title, description, published, ...blocks.map((b) => `${b.id} ${b.type} ${norm(b.text)}`)].join('\n'));
 
 /** Monta source.json. `url` e o endereco pedido; o canonical da pagina tem de bater com ele. */
 export function extractArticle(html, url, now = new Date()) {
@@ -123,18 +129,18 @@ export function extractArticle(html, url, now = new Date()) {
   if (!meta.published || !(new Date(meta.published) <= now)) throw blocked('artigo sem data de publicação válida no passado: parece rascunho');
   const article = findAll(root, (n) => n.tag === 'article')[0];
   if (!article) throw blocked('página sem <article>');
+  if (!/<\/article\s*>/i.test(html)) throw blocked('página cortada: <article> não termina');
   const { blocks, links } = readBlocks(article, meta);
   if (!blocks.some((b) => b.type === 'p')) throw blocked('artigo sem texto');
   const lang = langOf(meta.lang);
   const { isArticle, noindex, ...rest } = meta;
-  return {
+  const source = {
     ...rest,
     canonical: canonicalKey(url),
     lang,
     ogImage: meta.ogImage && new URL(meta.ogImage, url).href,
     blocks,
     links,
-    facts: readFacts(blocks, links, lang),
-    sha256: sha256([meta.title, ...blocks.map((b) => norm(b.text))].join('\n')),
   };
+  return { ...source, facts: readFacts(source), sha256: sourceHash(source) };
 }

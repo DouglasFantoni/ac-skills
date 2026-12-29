@@ -3,12 +3,14 @@ import { createHash } from 'node:crypto';
 
 export const sha256 = (s) => createHash('sha256').update(s, 'utf8').digest('hex');
 
-/** Aspas, tracos e espacos em forma unica: ’ e ' sao iguais para todos os gates. */
+export const clean = (s) => s.replace(/\s+/g, ' ').trim();
+
+/** Forma unica: NFKC desfaz letra e digito estilizados; aspas, tracos e espacos viram um so. */
 export const norm = (s) =>
   String(s ?? '')
-    .normalize('NFC')
-    .replace(/[\u2018\u2019\u201B\u02BC\u00B4`]/g, "'")
-    .replace(/[\u201C\u201D\u201E\u201F\u00AB\u00BB]/g, '"')
+    .normalize('NFKC')
+    .replace(/[\u2018\u2019\u201B\u02BC\u00B4]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u201F\u00AB\u00BB\u2039\u203A\u300C-\u300F]/g, '"')
     .replace(/[\u2010-\u2015\u2212]/g, '-')
     .replace(/\s+/g, ' ')
     .trim();
@@ -27,10 +29,16 @@ export const sentences = (s) =>
 /** Nomes proprios no meio da frase ("o relatorio da Acme diz"): maiuscula depois de minuscula ou digito. */
 export const properNames = (s) => s.match(/(?<=[\p{Ll}\d,;:)'"] )\p{Lu}[\p{L}\p{N}]+/gu) ?? [];
 
-/** Trechos entre aspas duplas (retas ou curvas). */
-export const quotedSpans = (s) => [...norm(s).matchAll(/"([^"]+)"/g)].map((m) => m[1].trim());
+/** Trechos entre aspas duplas ou simples; apostrofo dentro de palavra nao conta. */
+export const quotedSpans = (s) => [...norm(s).matchAll(/"([^"]+)"|(?<![\p{L}\p{N}])'((?:[^']|(?<=\p{L})'(?=\p{L}))+)'(?![\p{L}\p{N}])/gu)].map((m) => (m[1] ?? m[2]).trim());
 
-const contentWords = (s) => new Set(words(s).filter((w) => w.length > 3));
+/** Cerca maior que qualquer sequencia de til do conteudo: o dado nao consegue fechar o bloco. */
+export const fenced = (text, lang = 'text') => {
+  const fence = '~'.repeat(Math.max(4, ...(text.match(/~+/g) ?? []).map((t) => t.length + 1)));
+  return `${fence}${lang}\n${text}\n${fence}`;
+};
+
+export const contentWords = (s) => new Set(words(s).filter((w) => w.length > 3));
 
 /** Sobreposicao de palavras de conteudo, 0 a 1, relativa ao menor texto. */
 export function overlap(a, b) {
@@ -47,9 +55,12 @@ export function shingles(list, n) {
 
 export const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Casa um termo sem acento/caixa, com fronteira de palavra; espaco, hifen e ponto se equivalem. */
-export const termRe = (term) =>
-  new RegExp(`(?<![\\p{L}\\p{N}])${(fold(term).match(/[\p{L}\p{N}]+|[^\p{L}\p{N}\s\-_.]+/gu) ?? []).map(escapeRe).join('[\\s\\-_.]*')}(?![\\p{L}\\p{N}])`, 'gu');
+/** Casa um termo sem acento/caixa, com fronteira de palavra. Espaco, hifen e ponto se equivalem, e A.c.m.e vale Acme. */
+export const termRe = (term) => {
+  const parts = fold(term).match(/[\p{L}\p{N}]+|[^\p{L}\p{N}\s\-_.]+/gu) ?? [];
+  const body = parts.map((p) => [...p].map(escapeRe).join('[\\-_.]*')).join('[\\s\\-_.]*');
+  return new RegExp(`(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])`, 'gu');
+};
 
 export const maskTerm = (term) => `${[...term][0]}***`;
 

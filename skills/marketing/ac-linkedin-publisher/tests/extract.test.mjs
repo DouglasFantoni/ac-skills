@@ -58,6 +58,7 @@ test('falha fechada: não artigo, canonical, rascunho', () => {
     [HTML.pt.replace('<head>', '<head><meta name="robots" content="noindex"/>'), /rascunho/],
     [HTML.pt.replaceAll('2026-03-10', '2027-03-10'), /rascunho/],
     [HTML.pt.replace('<article', '<div').replace('</article>', '</div>'), /sem <article>/],
+    [HTML.pt.slice(0, HTML.pt.indexOf('O que n&atilde;o se sabe')), /página cortada/],
   ];
   for (const [html, message] of cases) assert.throws(() => extractArticle(html, URLS.pt, NOW), (e) => message.test(e.message) && e.code === 3);
 });
@@ -66,7 +67,7 @@ test('rede: host fora da lista, http, redirect para fora e página enorme são b
   const ws = workspace();
   t.after(ws.close);
   assert.equal((await ws.li('extract', 'https://evil.example.net/pt/posts/x')).exit, 3);
-  assert.equal((await ws.li('extract', URLS.pt.replace('https', 'http'))).exit, 3);
+  assert.match((await ws.li('extract', URLS.pt.replace('https', 'http'))).error, /só https/);
   ws.fetchImpl = fakeFetch({ [URLS.pt]: redirect('https://evil.example.net/') });
   assert.match((await ws.li('extract', URLS.pt)).error, /host fora de allowedHosts/);
   ws.fetchImpl = fakeFetch({ [URLS.pt]: 'x'.repeat(4 * 1024 * 1024) });
@@ -89,4 +90,11 @@ test('extract --html funciona sem rede; nome do run não vira caminho', async (t
 
 test('HTML hostil falha rápido em vez de travar', () => {
   for (const piece of ['<a "', '<div>']) assert.throws(() => extractArticle(piece.repeat(200_000), URLS.pt, NOW), /malformado|aninhado/);
+});
+
+test('texto escondido do leitor não vira bloco nem fato', () => {
+  const hidden = ['style="display: none"', 'aria-hidden="true"', 'style="font-size:0"', 'hidden', 'class="sr-only"'].map((a) => `<p ${a}>São 97% escondidos</p>`).join('');
+  const s = extractArticle(HTML.pt.replace('<h2>O que os dados', `${hidden}<p style="opacity:0.9">Visível</p><h2>O que os dados`), URLS.pt, NOW);
+  assert.ok(!s.facts.some((f) => f.value === 97));
+  assert.ok(s.blocks.some((b) => b.text === 'Visível'));
 });

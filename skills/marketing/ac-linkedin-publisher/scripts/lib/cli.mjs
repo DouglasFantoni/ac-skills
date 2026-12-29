@@ -5,7 +5,7 @@ import { parseArgs } from 'node:util';
 import { buildBrief } from './brief.mjs';
 import { discover, readSitemap } from './discover.mjs';
 import { EXIT, LiError, blocked } from './errors.mjs';
-import { extractArticle } from './extract.mjs';
+import { canonicalKey, extractArticle } from './extract.mjs';
 import { loadFacts } from './facts.mjs';
 import { lint } from './lint.mjs';
 import { report, runStatus } from './metrics.mjs';
@@ -13,14 +13,16 @@ import { assertAllowed, get } from './net.mjs';
 import { verifyLive, writePackage } from './package.mjs';
 import { approvalCode } from './render.mjs';
 import { buildPack, checkReview } from './review.mjs';
-import { LANGS, appendLedger, blockedTerms, buildConfig, configFile, configProblems, listRuns, loadConfig, nextSlot, openRun, readJson, readLedger, readText, runDir, runName, userPath, writeFile, writeJson } from './state.mjs';
+import { LANGS, appendLedger, blockedTerms, buildConfig, configFile, configProblems, listRuns, loadConfig, nextSlot, openRun, readJson, readLedger, readText, runDir, runName, setConfigField, skippedUrls, splitList, userPath, writeFile, writeJson } from './state.mjs';
 
 const HELP = `ac-linkedin-publisher: artigo do blog -> pacote de post para o LinkedIn (quem publica é você)
 
   init --blog <url> [--sitemap <url>] [--allow-host a,b] [--lang pt] [--langs pt,en] [--keywords a,b]
        [--facts arq,arq] [--voice arq] [--blocked-terms-file arq] [--link-placement body|comment] [--force]
+  config set|add <campo> <valor>  troca ou acrescenta (keywords, allowedHosts, factsFiles, blockedTermsFile...)
   doctor                          confere config, sitemap e arquivos
   discover [--lang pt|en] [--all] artigos do sitemap ainda sem post
+  skip <url|run>                  dispensa um artigo do discover
   extract <url>                   baixa o artigo (ou --html <arquivo> --url <url>)
   brief <run> [--force]           brief.md e esqueleto do draft.json
   lint <run>                      todos os gates determinísticos
@@ -29,14 +31,14 @@ const HELP = `ac-linkedin-publisher: artigo do blog -> pacote de post para o Lin
   preview <run>                   texto final e código de aprovação
   approve <run> [--code <8 hex>]  registra a aprovação (só com o código digitado pelo usuário)
   package <run>                   arquivos prontos para colar
-  published <run> --url <url>     registra o post que você publicou
+  published <run> --url <url> [--final <arquivo>]
+                                  registra o post que você publicou e o texto final, se mudou
   metrics <run> [--impressions N] [--reactions N] [--comments N] [--sessions N]
   report                          compara as variantes de link
   status                          runs e próximo comando
 
-Todos aceitam --json. Exit: 0 ok, 1 erro, 2 precisa de revisão, 3 bloqueado.`;
+Todos aceitam --json. Atrás de proxy: NODE_USE_ENV_PROXY=1. Exit: 0 ok, 1 erro, 2 precisa de revisão, 3 bloqueado.`;
 
-const list = (v) => (v ?? '').split(',').map((x) => x.trim()).filter(Boolean);
 const ok = (text, data = {}) => ({ exit: EXIT.ok, text, ...data });
 const LABEL = { blocker: 'BLOQUEIA', revision: 'REVISAR', warning: 'aviso' };
 const showFindings = (findings) => findings.map((f) => `[${LABEL[f.severity]}] ${f.rule}: ${f.message}`).join('\n');
@@ -61,14 +63,25 @@ const COMMANDS = {
       if (existsSync(configFile()) && !v.force) throw new LiError(`já existe ${configFile()}: edite o arquivo ou use --force`);
       const input = {
         blogUrl: v.blog, sitemapUrl: v.sitemap, defaultLang: v.lang, voiceFile: v.voice, blockedTermsFile: v['blocked-terms-file'], linkPlacement: v['link-placement'],
-        ...(v.langs && { langs: list(v.langs) }), keywords: list(v.keywords), factsFiles: list(v.facts),
-        ...(v['allow-host'] && URL.canParse(v.blog) && { allowedHosts: [...new Set([new URL(v.blog).hostname, ...list(v['allow-host'])])] }),
+        ...(v.langs && { langs: splitList(v.langs) }), keywords: splitList(v.keywords), factsFiles: splitList(v.facts),
+        ...(v['allow-host'] && URL.canParse(v.blog) && { allowedHosts: [...new Set([new URL(v.blog).hostname, ...splitList(v['allow-host'])])] }),
       };
       const config = buildConfig(Object.fromEntries(Object.entries(input).filter(([, x]) => x !== undefined)));
       const problems = configProblems(config);
       if (problems.length) throw new LiError(problems.join('; '));
       writeJson(configFile(), config);
       return ok(`config gravada em ${configFile()}. Próximo: doctor`, { config });
+    },
+  },
+  config: {
+    positional: 'livre',
+    async run({ positionals: [action, field, ...value] }) {
+      if (!['set', 'add'].includes(action) || !field || value.length !== 1) throw new LiError('use "config set <campo> <valor>" ou "config add <campo> <valor>" (listas separadas por vírgula)');
+      const config = setConfigField(loadConfig(), field, value[0], action === 'add');
+      const problems = configProblems(config);
+      if (problems.length) throw new LiError(problems.join('; '));
+      writeJson(configFile(), config);
+      return ok(`${field}: ${JSON.stringify(config[field])}`, { field, value: config[field] });
     },
   },
   doctor: {
@@ -95,11 +108,20 @@ const COMMANDS = {
     async run({ values, fetchImpl }) {
       const config = loadConfig();
       if (values.lang && !LANGS.includes(values.lang)) throw new LiError(`--lang aceita ${LANGS.join(', ')}`);
-      const found = await discover({ config, ledger: readLedger(), fetchImpl, lang: values.lang, all: values.all });
+      const found = await discover({ config, ledger: readLedger(), skipped: skippedUrls(), fetchImpl, lang: values.lang, all: values.all });
       const lines = found.articles.map((a) => `${a.lastmod.slice(0, 10) || 'sem data'}  ${a.title}\n${a.versions.map((v) => `    ${v.lang}  ${v.status.padEnd(9)}  ${v.url}`).join('\n')}`);
       for (const f of found.failures) lines.push(`[aviso] ${f.url}: ${f.error}`);
       if (found.truncated) lines.push('[aviso] há mais artigos; só os mais novos foram abertos');
       return ok(lines.join('\n') || 'nenhum artigo pendente', found);
+    },
+  },
+  skip: {
+    positional: 'url|run',
+    async run({ positionals: [target], now }) {
+      if (!target) throw new LiError('informe a URL ou o run');
+      const canonical = URL.canParse(target) ? canonicalKey(assertAllowed(target, loadConfig().allowedHosts).href) : openRun(target).source.canonical;
+      if (!skippedUrls().has(canonical)) appendLedger({ type: 'skipped', at: now.toISOString(), canonical });
+      return ok(`dispensado: ${canonical}`, { canonical });
     },
   },
   extract: {
@@ -110,7 +132,7 @@ const COMMANDS = {
       const asked = values.url ?? positionals[0];
       if (!asked || Boolean(values.html) !== Boolean(values.url)) throw new LiError('use "extract <url>" ou "extract --html <arquivo> --url <url>"');
       assertAllowed(asked, config.allowedHosts);
-      const page = values.html ? { url: asked, html: readText(values.html) } : await get(asked, { allowedHosts: config.allowedHosts, fetchImpl }).then((r) => ({ url: r.url, html: r.body.toString('utf8') }));
+      const page = values.html ? { url: asked, html: readText(userPath(values.html, process.cwd())) } : await get(asked, { allowedHosts: config.allowedHosts, fetchImpl }).then((r) => ({ url: r.url, html: r.body.toString('utf8') }));
       const source = extractArticle(page.html, page.url, now);
       if (!config.langs.includes(source.lang)) throw blocked(`idioma do artigo (${source.lang || 'ausente'}) fora de langs`);
       const name = runName(source.canonical, source.lang);
@@ -142,8 +164,8 @@ const COMMANDS = {
     async run({ run, now }) {
       const r = lint(run, loadConfig(), now);
       writeJson(run.file('lint.json'), { hash: r.hash, exit: r.exit, at: now.toISOString(), findings: r.findings });
-      const verdict = { [EXIT.ok]: `ok (${r.hash?.slice(0, 8)}). Próximo: review-pack ${run.name}`, [EXIT.revise]: 'precisa de revisão', [EXIT.blocked]: 'bloqueado' }[r.exit];
-      return { exit: r.exit, text: [showFindings(r.findings), verdict].filter(Boolean).join('\n'), hash: r.hash, findings: r.findings };
+      const verdict = { [EXIT.ok]: `ok. Próximo: review-pack ${run.name}`, [EXIT.revise]: 'precisa de revisão', [EXIT.blocked]: 'bloqueado' }[r.exit];
+      return { exit: r.exit, text: [showFindings(r.findings), verdict].filter(Boolean).join('\n'), findings: r.findings };
     },
   },
   'review-pack': {
@@ -171,10 +193,11 @@ const COMMANDS = {
       const g = gates(run, loadConfig(), now);
       if (!g.rendered) return { exit: g.exit, text: showFindings(g.findings), findings: g.findings };
       const { post, comment, altText } = g.rendered;
+      const credited = g.attributed.map((a) => `"${a.text}"${a.evidence ? `\n    prova em ${a.evidence.factsFile}: "${a.evidence.quote}"` : '\n    registrada como escrita por você nesta conversa'}`);
       const code = approvalCode(g.hash);
       const ready = !g.lintExit && !g.reviewExit;
-      const text = [`--- post (${post.length} caracteres)`, post, comment && `--- primeiro comentário\n${comment}`, `--- texto alternativo\n${altText || '(vazio)'}`, '---', showFindings(g.findings), ready ? `código de aprovação: ${code}` : `ainda não pode ser aprovado:\n${g.reasons.join('\n')}`].filter(Boolean).join('\n');
-      return ok(text, { ...g.rendered, hash: g.hash, ready, reasons: g.reasons, findings: g.findings, ...(ready && { code }) });
+      const text = [`--- post (${post.length} caracteres)`, post, comment && `--- primeiro comentário\n${comment}`, `--- texto alternativo\n${altText || '(vazio)'}`, credited.length ? `--- atribuído a você (confira se é verdade)\n${credited.join('\n')}` : '--- nada foi atribuído a você como experiência', '---', showFindings(g.findings), ready ? `código de aprovação: ${code}` : `ainda não pode ser aprovado:\n${g.reasons.join('\n')}`].filter(Boolean).join('\n');
+      return { exit: g.lintExit || g.reviewExit, text, ...g.rendered, attributed: g.attributed, ready, reasons: g.reasons, findings: g.findings, ...(ready && { code }) };
     },
   },
   approve: {
@@ -209,7 +232,7 @@ const COMMANDS = {
   },
   published: {
     positional: 'run',
-    options: { url: 'string' },
+    options: { url: 'string', final: 'string' },
     async run({ run, values, now }) {
       const u = URL.canParse(values.url ?? '') ? new URL(values.url) : null;
       if (!u || u.protocol !== 'https:' || !/(^|\.)linkedin\.com$/.test(u.hostname) || !/^\/(posts|feed\/update)\/./.test(u.pathname)) throw new LiError('--url precisa ser o endereço https do post no linkedin.com');
@@ -217,8 +240,9 @@ const COMMANDS = {
       if (!last) throw new LiError('esse run ainda não tem pacote preparado');
       if (last.publishedAt) throw new LiError(`já registrado em ${last.publishedAt}`);
       const url = u.origin + u.pathname;
-      appendLedger({ type: 'published', at: now.toISOString(), run: run.name, hash: last.hash, url });
-      return ok(`registrado: ${url}`, { url });
+      const final = values.final && readText(userPath(values.final, process.cwd())).replace(/\r\n?/g, '\n').trim();
+      appendLedger({ type: 'published', at: now.toISOString(), run: run.name, hash: last.hash, url, ...(final && { final }) });
+      return ok(`registrado: ${url}${final ? ' (com o texto final)' : ''}`, { url });
     },
   },
   metrics: {
@@ -267,7 +291,7 @@ export async function main(argv, deps = {}) {
     try {
       parsed = parseArgs({ args: rest, allowPositionals: true, options: Object.fromEntries(Object.entries(command.options ?? {}).map(([k, type]) => [k, { type }])) });
     } catch (e) { throw new LiError(`argumentos inválidos em ${name} (veja --help): ${e.message}`); }
-    if (parsed.positionals.length > (command.positional ? 1 : 0)) throw new LiError(`argumento a mais em ${name}`);
+    if (command.positional !== 'livre' && parsed.positionals.length > (command.positional ? 1 : 0)) throw new LiError(`argumento a mais em ${name}`);
     const run = command.positional === 'run' ? openRun(parsed.positionals[0]) : null;
     result = await command.run({ ...parsed, run, fetchImpl, now, interactive, ask });
   } catch (e) {

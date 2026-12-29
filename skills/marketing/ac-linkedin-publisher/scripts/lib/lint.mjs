@@ -1,7 +1,8 @@
 // Gates deterministicos. Cada chave de GATES e uma regra de data/rules.json; a funcao devolve as mensagens de falha.
-import { HOOKS, LEXICON, RULES, lexiconHits } from './data.mjs';
+import { HOOKS, RULES, detectLang, firstPerson, lexiconHits } from './data.mjs';
 import { EXIT } from './errors.mjs';
-import { evidenceHolds, loadFacts } from './facts.mjs';
+import { readFacts, sourceHash } from './extract.mjs';
+import { evidenceHolds, loadFacts, supports } from './facts.mjs';
 import { parseNumbers, sameNumber } from './numbers.mjs';
 import { LINK_TOKEN, draftProblems, render } from './render.mjs';
 import { blockedTerms, nextSlot, publishedPosts, readLedger } from './state.mjs';
@@ -13,10 +14,15 @@ const PLACEHOLDER = {
   pt: /\bTODO\b(?=\s*(?:[:(]|$))|^TODO\b(?=\s\p{Ll})/gmu, // "TODO" tambem e palavra em portugues
 };
 const HOOK_SLOTS = HOOKS.flatMap((h) => Object.values(h.pattern)).flatMap((p) => p.match(/\{[^}]+\}/g) ?? []);
-const RAW_URL = /https?:\/\/\S+|\bwww\.\S+|(?<![\w@])(?:[\w-]+\.)+(?:com|org|net|io|dev|br|app|ai|co|me|in)\/[\w-]\S*/gi;
+const RAW_URL = /https?:\/\/\S+|(?<![\w@./-])(?:[\w-]+\.)+[a-z]{2,24}(?![\w-])(?:\/\S*)?/gi;
+// nome.extensao de arquivo e de codigo nao vira link; "fim.Outra" e ponto sem espaco
+const NOT_A_HOST = /\.(?:[cm]?[jt]sx?|mdx?|json|ya?ml|toml|lock|env|log|txt|csv|xml|html|css|py|sh|rs|go|rb|java|sql|exe|dll)(?:\/|$)|\.[A-Z][a-z]+$|^(?:asp\.net|ASP\.NET)$/;
 const MARKDOWN = [/```/g, /^#{1,6}\s\S.*$/gm, /\*\*(?=[^\s*])[^*\n]*(?<=[^\s*])\*\*/g, /\[[^\]\n]+\]\([^)\n]+\)/g];
 const PICTO = '\\p{Extended_Pictographic}';
-const INVISIBLE = new RegExp(`[\\u00AD\\u200B\\u200C\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2069\\uFEFF\\u{E0000}-\\u{E007F}]|(?<!${PICTO}[\\uFE0F\\u{1F3FB}-\\u{1F3FF}]?)\\u200D|\\u200D(?!${PICTO})`, 'gu');
+// controle, formato e letras que nao desenham nada; ZWJ so vale dentro de emoji
+const INVISIBLE = new RegExp(`(?![\\u200D\\n\\r\\t])[\\p{Cf}\\p{Cc}\\p{Zl}\\p{Zp}]|[\\u034F\\u115F\\u1160\\u17B4\\u17B5\\u2800\\u3164\\uFFA0\\uFE00-\\uFE0E]|(?<!${PICTO}[\\uFE0F\\u{1F3FB}-\\u{1F3FF}]?)\\u200D|\\u200D(?!${PICTO})`, 'gu');
+// letra cirilica ou grega disfarcada no meio de palavra latina (μs e unidade)
+const MIXED_SCRIPT = /(?=[\p{L}]*\p{Script=Latin})(?=\p{L}*[\p{Script=Cyrillic}\p{Script=Greek}])(?![\p{L}]*[μµ])\p{L}{3,}/gu;
 
 const hits = (text, re) => [...text.matchAll(re)].map((m) => m[0]);
 const isDated = (n) => n.kind === 'date' || n.kind === 'year';
@@ -33,30 +39,38 @@ const GATES = {
     return [...hits(text, PLACEHOLDER.any), ...hits(text, PLACEHOLDER[lang]), ...HOOK_SLOTS.filter((s) => text.includes(s))].map((h) => `placeholder aberto: ${h}`);
   },
   'model-residue': ({ prose, altText }) => lexiconHits('residue', `${prose}\n${altText}`).map((h) => `resíduo de modelo: "${h}"`),
-  'number-without-source': ({ numbers }) =>
-    numbers.filter((n) => !n.word && !n.origin).map((n) => `número sem origem no artigo: ${n.raw} (em "${clip(n.sentence)}"). Use o valor e a unidade do artigo, ou prove com claim author`),
-  'number-word': ({ numbers }) => numbers.filter((n) => n.word && !n.origin).map((n) => `número por extenso sem origem no artigo: "${n.raw}" (em "${clip(n.sentence)}")`),
+  'source-integrity': () => [], // conferido antes de tudo, em lint()
+  'number-without-source': ({ numbers, altNumbers, tagNumbers }) => [
+    ...numbers.filter((n) => !n.word && !n.origin).map((n) => `número sem origem no artigo: ${n.raw} (em "${clip(n.sentence)}"). Use o valor e a unidade do artigo, ou prove com claim author`),
+    ...altNumbers.map((n) => `número sem origem no texto alternativo: ${n.raw}`),
+    ...tagNumbers.map((t) => `número sem origem na hashtag: ${t}`),
+  ],
+  'number-word': ({ numbers }) => numbers.filter((n) => n.word && !n.origin).map((n) => `quantidade pequena sem origem no artigo: "${n.raw}" (em "${clip(n.sentence)}")`),
+  'vague-quantity': ({ prose, lang, corpus }) => lexiconHits('vagueQuantity', prose, [lang]).filter((h) => !fold(corpus).includes(h)).map((h) => `quantidade vaga que o artigo não traz: "${h}"`),
   'quote-not-literal': ({ prose, corpus }, r) =>
     quotedSpans(prose)
       .map((q) => q.replace(/[.,;:!?…]+$/, ''))
       .filter((q) => words(q).length >= r.minWords && !corpus.includes(q.toLowerCase()))
       .map((q) => `citação que não está na fonte: "${clip(q)}" (se não é citação, tire as aspas)`),
   'claim-evidence': ({ draft, holds }) =>
-    draft.claims.filter((c) => c.kind !== 'opinion' && !holds(c)).map((c) => `claim ${c.kind} sem citação literal verificável: "${clip(c.text)}" (${c.kind === 'article' ? 'evidence.block + quote' : 'evidence.factsFile + quote, ou authorLine do usuário'})`),
-  'invented-experience': ({ prose, authorTexts }) =>
-    sentences(prose).flatMap((s) =>
-      lexiconHits('experience', s)
-        .filter((h) => !authorTexts.some((t) => fold(t).includes(h) && (fold(s).includes(fold(t)) || fold(t).includes(fold(s)))))
-        .map((h) => `experiência em primeira pessoa sem prova: "${h}" (em "${clip(s)}")`),
-    ),
-  'blocked-term': ({ post, comment, altText, terms }) => terms.filter((t) => termRe(t).test(fold(`${post}\n${comment}\n${altText}`))).map((t) => `termo vetado: ${maskTerm(t)}`),
-  'job-seeking': ({ prose, config }) => (config.jobSeekingAllowed ? [] : lexiconHits('jobSeeking', prose).map((h) => `revela busca de emprego: "${h}"`)),
+    draft.claims.filter((c) => c.kind !== 'opinion' && !holds(c)).map((c) => `claim ${c.kind} sem citação literal verificável: "${clip(c.text)}" (${c.kind === 'article' ? 'evidence.block + quote' : 'evidence.factsFile + quote sobre a mesma coisa, ou authorLine do usuário'})`),
+  'invented-experience': ({ prose, lang, proofs }) =>
+    sentences(prose)
+      .filter((s) => firstPerson(s, lang, proofs.map((p) => p.text)).length)
+      .map((s) => `primeira pessoa sem prova: "${clip(s)}". Prove com claim author ou authorLine, ou reescreva como opinião ou no impessoal`),
+  'blocked-term': ({ post, comment, altText, terms }) => terms.filter((t) => [post, comment, altText].some((x) => termRe(t).test(fold(x)) || termRe(t).test(fold(x).replace(/(?<=(?<!\p{L})\p{L}) (?=\p{L}(?!\p{L}))/gu, '')))).map((t) => `termo vetado: ${maskTerm(t)}`),
+  'job-seeking': ({ prose, config }) => (config.jobSeekingAllowed ? [] : sentences(prose).flatMap((s) => lexiconHits('jobSeeking', s)).map((h) => `revela busca de emprego: "${h}"`)),
   'engagement-bait': ({ prose }) => sentences(prose).flatMap((s) => lexiconHits('bait', s).map((h) => `isca de engajamento: "${h}"`)),
   'fake-bold': ({ post, altText }) => (/[\u{1D400}-\u{1D7FF}]/u.test(post + altText) ? ['negrito/itálico Unicode falso: ilegível para leitor de tela e busca'] : []),
   'raw-markdown': ({ prose }) => MARKDOWN.flatMap((re) => hits(prose, re)).map((h) => `Markdown não renderiza no LinkedIn: ${clip(h, 40)}`),
-  'invisible-char': ({ post, altText }) => hits(post + altText, INVISIBLE).map((c) => `caractere invisível U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`),
-  link: ({ draft }) => {
-    const out = hits(`${draft.chosenHook}\n${draft.body}\n${draft.altText}`, RAW_URL).map((u) => `URL digitada no texto: ${clip(u, 60)} (use só ${LINK_TOKEN})`);
+  'invisible-char': ({ post, altText }) => [
+    ...hits(post + altText, INVISIBLE).map((c) => `caractere invisível U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`),
+    ...hits(`${post}\n${altText}`, MIXED_SCRIPT).map((w) => `letras de alfabetos diferentes na mesma palavra: ${w}`),
+  ],
+  link: ({ draft, source }) => {
+    const article = source.blocks.map((b) => b.text.replace(/https?:\/\/\S+/g, ' ')).join('\n').toLowerCase();
+    const typed = hits(`${draft.chosenHook}\n${draft.body}\n${draft.altText}`.normalize('NFKC'), RAW_URL).filter((u) => /^https?:/i.test(u) || !(NOT_A_HOST.test(u) || article.includes(u.toLowerCase())));
+    const out = typed.map((u) => `URL digitada no texto: ${clip(u, 60)} (use só ${LINK_TOKEN})`);
     const count = draft.body.split(LINK_TOKEN).length - 1;
     const expected = draft.linkPlacement === 'body' ? 1 : 0;
     if (count !== expected) out.push(`linkPlacement ${draft.linkPlacement} pede ${LINK_TOKEN} ${expected} vez(es) no body; achei ${count}`);
@@ -65,12 +79,14 @@ const GATES = {
   },
   'duplicate-post': ({ prose, draft, sameArticle }, r) =>
     sameArticle
-      .filter((p) => fold(p.angle) === fold(draft.angle) || overlap(p.angle, draft.angle) >= r.angleOverlap || similarity(p.text, prose, RULES['similar-post'].shingle) >= r.textOverlap)
+      .filter((p) => fold(p.angle) === fold(draft.angle) || overlap(p.angle, draft.angle) >= r.angleOverlap || similarity(p.final ?? p.text, prose, RULES['similar-post'].shingle) >= r.textOverlap)
       .map((p) => `mesmo artigo, idioma e ângulo já publicados em ${p.publishedAt.slice(0, 10)}`),
   'copied-from-blog': ({ prose, source }, r) => {
-    const article = new Set(source.blocks.flatMap((b) => [...shingles(words(b.text), r.words)]));
-    const copied = norm(prose).split(/"[^"]*"/).flatMap((part) => [...shingles(words(part), r.words)]).filter((s) => article.has(s));
-    return copied.length ? [`${r.words}+ palavras seguidas iguais ao artigo, fora de aspas: "${clip(copied[0])}"`] : [];
+    // por frase (ou celula), sem partir palavra com hifen: a sequencia nao atravessa paragrafo
+    const runs = (text) => sentences(text).flatMap((s) => [...shingles(fold(s).split(' ').map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}%]+$/gu, '')).filter(Boolean), r.words)]);
+    const article = new Set(source.blocks.flatMap((b) => (b.type === 'row' ? b.text.split(' | ') : [b.text])).flatMap(runs));
+    const copied = prose.split(/["\u201C\u201D][^"\u201C\u201D]*["\u201C\u201D]/).flatMap(runs).filter((s) => article.has(s));
+    return copied.length ? [`${r.words}+ palavras seguidas iguais ao artigo: "${clip(copied[0])}". Reescreva ou cite entre aspas duplas`] : [];
   },
   'hooks-count': ({ draft }, r) => (draft.hooks.filter((h) => h.trim()).length !== r.count ? [`são ${r.count} ganchos; há ${draft.hooks.filter((h) => h.trim()).length}`] : []),
   'hooks-overlap': ({ draft }, r) =>
@@ -82,11 +98,8 @@ const GATES = {
     if (norm(draft.body).startsWith(norm(draft.chosenHook))) out.push('o body repete o gancho (o script já o coloca na primeira linha)');
     return out;
   },
-  'language-mismatch': ({ prose, lang }, r) => {
-    const count = (l) => words(prose).filter((w) => LEXICON[l].stopwords.has(w)).length;
-    const [own, other] = [count(lang), count(lang === 'pt' ? 'en' : 'pt')];
-    return own + other >= r.minWords && other >= own ? [`o texto não parece estar em ${lang}`] : [];
-  },
+  'dangling-opener': ({ draft, lang }) => lexiconHits('danglingOpener', draft.chosenHook, [lang]).map((h) => `o gancho começa com referência solta ("${h}"): quem chega pelo feed não viu o que veio antes`),
+  'language-mismatch': ({ prose, lang }, r) => (words(prose).length >= r.minWords && detectLang(prose, lang) !== lang ? [`o texto não parece estar em ${lang}`] : []),
   'hook-length': ({ draft }, r) => {
     const first = sentences(draft.chosenHook)[0] ?? '';
     return first.length > r.max ? [`primeira frase com ${first.length} caracteres: não fecha antes do "ver mais" (~${r.max})`] : [];
@@ -128,14 +141,16 @@ const GATES = {
     return numbers
       .filter((n) => !n.word && !isDated(n) && n.origin?.attributed)
       .filter((n) => {
-        const near = parts.slice(Math.max(0, n.part - 1), n.part + 2).join('\n');
-        return !lexiconHits('attribution', near).length && !n.origin.sources.some((s) => fold(s) && termRe(s).test(fold(near)));
+        // os paragrafos que usam dados do mesmo trecho do artigo compartilham a atribuicao
+        const same = [...new Set(numbers.filter((x) => x.origin?.block === n.origin.block && x.part <= n.part).map((x) => x.part))];
+        const near = fold(parts.slice(Math.max(0, same[0] - 1), n.part + 1).join('\n'));
+        return !lexiconHits('attribution', same.map((p) => parts[p]).join('\n')).length && !n.origin.sources.some((s) => fold(s) && termRe(s).test(near));
       })
-      .map((n) => `${n.raw} vem de terceiro no artigo; diga de quem é o dado`);
+      .map((n) => `${n.raw} vem de terceiro no artigo${n.origin.sources[0] ? ` (${clip(n.origin.sources[0], 40)})` : ''}; diga de quem é o dado`);
   },
   keywords: ({ prose, config }, r) => {
     if (!config.keywords.length) return [];
-    const counts = config.keywords.map((k) => [k, hits(fold(prose), termRe(k)).length]).filter(([, n]) => n);
+    const counts = config.keywords.map((k) => [k, hits(fold(prose.replace(/#[\p{L}\p{N}_]+/gu, ' ')), termRe(k)).length]).filter(([, n]) => n);
     if (!counts.length) return ['nenhuma keyword configurada aparece no post'];
     const out = counts.filter(([, n]) => n > r.maxRepeats).map(([k, n]) => `"${k}" repetida ${n} vezes`);
     if (counts.length > r.maxTerms) out.push(`${counts.length} keywords no mesmo post (máximo ${r.maxTerms})`);
@@ -151,7 +166,7 @@ const GATES = {
     if (source.ogImage && !config.allowedHosts.includes(new URL(source.ogImage).hostname)) out.push(`host da imagem fora de allowedHosts: ${new URL(source.ogImage).hostname} (o package vai recusar)`);
     return out;
   },
-  'similar-post': ({ prose, published }, r) => published.filter((p) => similarity(p.text, prose, r.shingle) >= r.max).map((p) => `texto muito parecido com o post de ${p.publishedAt.slice(0, 10)}`),
+  'similar-post': ({ prose, published }, r) => published.filter((p) => similarity(p.final ?? p.text, prose, r.shingle) >= r.max).map((p) => `texto muito parecido com o post de ${p.publishedAt.slice(0, 10)}`),
   'repeated-hook': ({ draft, published }, r) =>
     published.slice(-r.last).some((p) => (draft.hookTemplate && p.hookTemplate === draft.hookTemplate) || fold(p.hook) === fold(draft.chosenHook)) ? [`gancho já usado nos últimos ${r.last} posts`] : [],
   cadence: ({ ledger, config, now }) => {
@@ -167,25 +182,37 @@ function buildContext(run, draft, config, now) {
   const ledger = readLedger();
   const published = publishedPosts(ledger);
   const userLine = draft.authorLineSource === 'user' ? draft.authorLine.trim() : '';
-  const holds = (c) => (c.kind === 'article' ? Boolean(c.evidence?.block) && evidenceHolds(c.evidence, source, facts) : (userLine && norm(userLine).includes(norm(c.text))) || (!c.evidence?.block && evidenceHolds(c.evidence, source, facts)));
-  const authorClaims = draft.claims.filter((c) => c.kind === 'author' && holds(c));
-  // do autor so valem a frase que ele digitou e as citacoes conferidas nos factsFiles, nao o arquivo inteiro
-  const quotes = authorClaims.map((c) => c.evidence?.quote ?? '');
+  const inUserLine = (c) => Boolean(userLine) && norm(userLine).includes(norm(c.text));
+  const inFactsFile = (c) => !c.evidence?.block && evidenceHolds(c.evidence, source, facts) && supports(c.text, c.evidence.quote);
+  const holds = (c) => (c.kind === 'article' ? Boolean(c.evidence?.block) && evidenceHolds(c.evidence, source, facts) : inUserLine(c) || inFactsFile(c));
   const lang = source.lang;
-  const known = [...source.facts, ...parseNumbers([source.title, source.description, userLine].join('\n'), lang), ...['pt', 'en'].flatMap((l) => parseNumbers(quotes.join('\n'), l))];
+  // do autor so valem a frase que ele digitou e as citacoes conferidas, e so na frase do post que elas provam
+  const fileClaims = draft.claims.filter((c) => c.kind === 'author' && words(c.text).length >= 3 && inFactsFile(c));
+  const proofs = [...(words(userLine).length >= 3 ? [{ text: userLine, facts: parseNumbers(userLine, lang) }] : []), ...fileClaims.map((c) => ({ text: c.text, evidence: c.evidence, facts: ['pt', 'en'].flatMap((l) => parseNumbers(c.evidence.quote, l)) }))];
+  const known = readFacts(source);
   if (source.published) known.push({ kind: 'date', value: source.published.slice(0, 10) });
-  const numbers = paragraphs(rendered.prose).flatMap((paragraph, part) => parseNumbers(paragraph, lang).map((n) => ({ ...n, part, sentence: sentences(paragraph).find((s) => s.includes(n.raw)) ?? paragraph, origin: known.find((f) => sameNumber(n, f)) })));
+  const originOf = (n, sentence) => known.find((f) => sameNumber(n, f)) ?? proofs.filter((p) => fold(sentence).includes(fold(p.text)) || fold(p.text).includes(fold(sentence))).flatMap((p) => p.facts).find((f) => sameNumber(n, f));
+  const numbers = paragraphs(rendered.prose).flatMap((paragraph, part) => {
+    let end = 0;
+    const text = paragraph.normalize('NFKC');
+    const spans = sentences(text).map((s) => { const start = text.indexOf(s, end); end = start + s.length; return { s, end }; });
+    return parseNumbers(text, lang).map((n) => { const sentence = spans.find((x) => n.index < x.end)?.s ?? text; return { ...n, part, sentence, origin: originOf(n, sentence) }; });
+  });
   return {
-    ...rendered, draft, source, config, ledger, published, lang, now, holds, numbers,
+    ...rendered, draft, source, config, ledger, published, lang, now, holds, numbers, proofs,
+    altNumbers: parseNumbers(rendered.altText, lang).filter((n) => !n.word && !originOf(n, rendered.altText)),
+    tagNumbers: draft.hashtags.filter((t) => /\d/.test(t) && !fold(source.blocks.map((b) => b.text).join(' ')).replace(/[^\p{L}\p{N}]/gu, '').includes(fold(t).replace(/[^\p{L}\p{N}]/gu, ''))),
     terms: blockedTerms(config),
-    authorTexts: [userLine, ...authorClaims.map((c) => c.text)].filter((t) => words(t).length >= 3),
-    corpus: norm([source.title, source.description, ...source.blocks.map((b) => b.text), userLine, ...quotes].join('\n')).toLowerCase(),
+    corpus: norm([source.title, source.description, ...source.blocks.map((b) => b.text), userLine, ...fileClaims.map((c) => c.evidence.quote)].join('\n')).toLowerCase(),
     sameArticle: published.filter((p) => p.canonical === source.canonical && p.lang === lang),
   };
 }
 
 /** {hash, exit, findings, rendered}. Nao grava nada. */
 export function lint(run, config, now = new Date()) {
+  if (sourceHash(run.source) !== run.source.sha256) {
+    return { hash: null, exit: EXIT.blocked, findings: [{ rule: 'source-integrity', severity: 'blocker', message: 'source.json foi alterado depois do extract: rode extract de novo' }], rendered: null };
+  }
   const draft = run.read('draft.json');
   const shape = draft ? draftProblems(draft, run.source) : ['sem draft.json: rode "brief"'];
   if (shape.length) return { hash: null, exit: EXIT.revise, findings: shape.map((message) => ({ rule: 'draft-shape', severity: 'revision', message })), rendered: null };
@@ -196,6 +223,8 @@ export function lint(run, config, now = new Date()) {
   const order = ['blocker', 'revision', 'warning'];
   findings.sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity));
   const has = (s) => findings.some((f) => f.severity === s);
-  const { post, comment, altText, hash } = ctx;
-  return { hash, exit: has('blocker') ? EXIT.blocked : has('revision') ? EXIT.revise : EXIT.ok, findings, rendered: { post, comment, altText } };
+  const { post, comment, altText, link, hash } = ctx;
+  // o que o post atribui ao usuario: o preview mostra para ele conferir
+  const attributed = ctx.proofs.map(({ text, evidence }) => ({ text, evidence }));
+  return { hash, exit: has('blocker') ? EXIT.blocked : has('revision') ? EXIT.revise : EXIT.ok, findings, rendered: { post, comment, altText, link }, attributed };
 }
