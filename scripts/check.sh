@@ -15,6 +15,7 @@ step "cli: build"; (cd cli && npx tsc -p tsconfig.build.json)
 step "cli: testes"; (cd cli && npx vitest run)
 step "skills: validate"; node cli/dist/index.js validate
 if git rev-parse --verify --quiet origin/main >/dev/null; then step "skills: versoes vs origin/main"; sh scripts/check-skill-versions.sh origin/main; fi
+step "skills: testes"; node scripts/run-skill-tests.mjs
 step "privacidade: scan.sh"; sh scripts/scan.sh --all
 step "privacidade: scrub audit"; node skills/dev/ac-personal-data-remover/scripts/scrub.mjs audit .
 step "ticket-buyer: copias do tm-buy.js"; cmp skills/leisure/ac-ticket-buyer/scripts/tm-buy.js skills/leisure/ac-ticket-buyer/extension/tm-buy.js

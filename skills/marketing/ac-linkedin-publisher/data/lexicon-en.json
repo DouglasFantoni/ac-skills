@@ -1,0 +1,65 @@
+{
+  "_doc": "Regular expressions over NFKC, unaccented, lowercase text with straight quotes. 'bait' is matched per sentence. First person: the spans in allowedFirstPerson are removed, then any firstPerson hit left needs proof.",
+  "bait": [
+    "^(?:just |then )?comment\\b.{0,60}\\b(?:below|and i'?ll|and i will|to get|to receive|yes)\\b",
+    "^(?:just )?comment (?:if you\\b|[\"'])|^(?:just )?comment \\w+(?:[.!]?$| if you\\b)",
+    "^(?:drop|leave) (?:an?|your) (?:comment|like|emoji)\\b(?! (?:in|on) the (?:pr|pull|code|diff|issue|ticket))|^drop an? \\S+ (?:if|below)\\b",
+    "^(?:drop|type|write|put|leave)\\b.{1,30}\\b(?:in the comments\\b(?! (?:on|of)\\b)|below[.!]?$)",
+    "\\btag (?:someone|anyone|people|(?:an?|the|your) (?:\\w+ )?(?:friend|colleague|coworker|teammate|manager|boss|team|person|lead))\\b",
+    "^like(?: this)?(?: post)? if\\b|^repost\\b(?!-)|^double[ -]tap\\b|^ring the bell\\b",
+    "^(?:share|send|forward)(?: this| this post)? (?:with|to) (?:an?|your|someone|anyone)\\b(?! (?:code )?owner)",
+    "\\bif you agree,? (?:comment|like|repost|share)\\b",
+    "^(?:and |please |just )?(?:hit|smash|click|tap|press) (?:(?:the|that) )?(?:like|follow|bell|subscribe)\\b",
+    "^(?:and |please |just )?follow(?:[.!]?$| (?:me|for|along|so|if)\\b)",
+    "^save (?:this post|(?:this )?for later)\\b|^dm me\\b|\\blet me know in the comments\\b",
+    "^reply (?:[\"']|yes\\b|below\\b)",
+    "^who else (?:has|have|is|feels)\\b.*\\?|^what do you think\\?|^thoughts\\?|^(?:so,? )?(?:do you )?(?:dis)?agree(?: or disagree)?\\?"
+  ],
+  "residue": ["\\bas an ai\\b", "\\bas a (?:large )?language model\\b", "oaicite", "turn\\d+(?:search|view|news)\\d+", "contentreference", "\\bhere(?:'s| is) (?:the|your|a) (?:linkedin post|draft|revised version)"],
+  "jobSeeking": [
+    "\\bopen[ -]*to[ -]*work\\b|\\bopen to offers\\b|\\bhire me\\b|\\bactively interviewing\\b|\\blaid off\\b|\\bon the (?:job )?market\\b|\\bjob[ -](?:hunting|hunt|search)\\b",
+    "\\b(?:looking|searching) for (?:a |an |my )?(?:new|next) (?:role|job|position|opportunity|challenge)\\b(?! (?:to|for) (?!me\\b))",
+    "(?:^|\\bi(?:'m| am) )(?:\\w+ly |now |still |always |not )*(?:looking for|searching for|open (?:to|for)|seeking|exploring|considering|available (?:for|from)|ready for|interested in|happy to (?:chat|talk) about)\\b(?! (?:consensus|the)\\b)(?: [\\w-]+){0,5}? (?:roles?|jobs?|positions?|openings?|gigs?|opportunit(?:y|ies)|team|challenge|contract (?:work|roles?))\\b(?! (?:to|on|of|for|in the) (?!me\\b))",
+    "^(?:i'm |i am )?(?:currently |now )?(?:actively (?:looking|searching)|available (?:immediately|now))\\b",
+    "\\b(?:in )?between (?:jobs|roles|gigs)\\b|\\bfreelance (?:slots?|availability)\\b|\\breferrals? (?:are )?welcome\\b|\\bwhat(?:'s| is) next for me\\b",
+    "\\bmy (?:resume|cv|inbox|dms)\\b|\\bmy contract (?:ends|is ending|ended)\\b|\\bintro(?:duction)? to (?:your|a|the) (?:hiring|recruit)",
+    "^recruiters?\\b.{0,20}[:,]|^hiring an? .{1,40}\\?",
+    "\\bif (?:you|you're|your (?:team|company|org)|anyone)(?: is| are)? hiring\\b|\\bif you (?:have|need) (?:an? )?(?:\\w+ )?(?:role|opening|position|tech lead|engineer|developer|lead)\\b"
+  ],
+  "firstPerson": [
+    "\\b(?:i|we|my|our|ours|me|us|myself|ourselves)\\b",
+    "\\bof mine\\b",
+    "\\b(?:as|like) someone who\\b",
+    "^(?:rolled|shipped|migrated|led|spent|learned|ran|turned|built|enabled|adopted|switched) (?:this|it|that|a|an|the|two|three|years|months|out)\\b"
+  ],
+  "allowedFirstPerson": [
+    "\\b(?:i|we) (?:\\w+ly |still |also |do not |don't |no longer )?(?:think|believe|suspect|doubt|guess|expect|prefer|wonder|hope|agree|disagree|argue|recommend|suggest|bet|assume|mean|call|find|consider|like|dislike|love|want|know(?! this))\\b",
+    "\\b(?:i|we)(?:'d| would)(?: have (?:liked|loved|preferred|expected|thought|guessed|said)\\b| (?!have \\w+(?:ed|en|t|n)\\b|(?:(?:already|just|never|once|also) )?(?:(?!need|feed|proceed|embed|succeed)\\w+ed|led|built|rebuilt|been|seen|done|had|spent)\\b))",
+    "\\b(?:i|we)(?:'ll| will| could| might| may| should| must| can| cannot| can't| need to| have to| tend to| all)\\b",
+    "\\bi(?:'m| am) (?:not )?(?:sure|convinced|sceptical|skeptical|wary|curious|arguing|proposing|suggesting|saying|against|biased)\\b|\\bi keep (?:coming back to|wondering|asking|thinking|hearing)\\b|\\bi see (?:no|two|three|value|why|how|little)\\b",
+    "\\b(?:i|we) (?:\\w+ly )?(?:thought|expected|assumed|hoped|believed|wondered|doubted|figured|suspected)\\b|\\b(?:i|we) used to (?:think|believe|assume|call|say)\\b",
+    "\\b(?:i|we) (?:link|linked|cite|cited|quote|quoted|(?:wrote|write) (?:about|this|up|(?:an?|the) (?:article|post|piece))|describe|described|explain|explained|propose|list|listed|summari[sz]ed?|cover|covered|compare|compared)\\b",
+    "\\bi (?:read|reread) (?:the|this|that|a|both|two|every) (?:\\w+ )?(?:study|studies|survey|paper|report|article|docs|documentation|guide|post|source)s?\\b",
+    "\\bi (?:tried to find|looked for|searched for|could not find|couldn't find|found no|have not (?:seen|found)|haven't (?:seen|found)) (?:a |any )?(?:\\w+ )?(?:study|studies|data|evidence|paper|source|research|number)s?\\b",
+    "\\b(?:i|we) (?:(?:have|know of) no|(?:do not|don't) have(?: any)?) (?:\\w+ )?(?:study|studies|data|evidence|answer|source|number)s?\\b",
+    "\\bif (?:i|we) (?:had to\\b|had\\b(?= (?:the|that|a|better|more)\\b)|(?!\\w+ed\\b|had\\b|did\\b|were\\b|led\\b|built\\b|ran\\b)\\w+)",
+    "\\bmy (?:own |main |only |personal )?(?:take|view|opinion|reading|read|advice|guess|bet|point|preference|recommendation|rule of thumb|article|post|blog|argument|concern|question|suggestion|hunch|conclusion|answer|summary)\\b",
+    "\\bour (?:own )?(?:industry|field|profession|craft|trade|opinion|view|take|reading|article|post|blog|proposal|recommendation|translation)\\b",
+    "\\b(?:seems?|looks?|sounds?|feels?|matters?) (?:\\w+ )?to me\\b|\\b(?:strikes?|concerns?|worries|surprises?|bothers?|interests?|convinces?|for|correct|ask|asked|trust|forgive|let|tell) me\\b|^(?:to|call) me\\b",
+    "\\b(?:tells?|gives?|reminds?|shows?|helps?|leaves?|let|of) us\\b"
+  ],
+  "danglingOpener": [
+    "^(?:as|like) (?:we|i) (?:saw|said|mentioned|discussed|showed)\\b|^as (?:mentioned|noted|discussed|seen|stated)\\b",
+    "^(?:this|that|these|those)(?:'s| (?:is|are|was|were|has|have|does|do|will|would|can|could|may|might|makes?|means?|matters?|happens?|seems?|looks?))\\b",
+    "^(?:they|he|she)\\b|^(?:so|but|also|therefore|moreover)\\b(?! (?:far|many|much|called)\\b)|^(?:so|as) such\\b|^however,|^because of (?:this|that)\\b"
+  ],
+  "vagueQuantity": [
+    "\\b(?:half|most|majority|doubled|doubles|tripled|triples|(?:quadr|quint|sext)upl\\w+|dozens?|hundreds|thousands|millions|twice as)\\b",
+    "\\b(?:a|one|two|three|four)[ -](?:thirds?|fifths?|tenths?)\\b|\\b(?:a|one) quarter of\\b|\\bthree[ -]quarters\\b",
+    "\\b(?:two|three|four|five|six|seven|eight|nine|ten|hundred|many)-?fold\\b|\\b\\w+ (?:out of|in every) (?:\\d+|two|three|four|five|ten|a hundred)\\b"
+  ],
+  "genericOpening": ["^(?:i'?m |i am |we'?re |we are )?(?:so |very |super )?(?:excited|thrilled|happy|proud|humbled|delighted) to (?:share|announce)", "^in today'?s\\b", "^in (?:the|a) (?:world|era) (?:of|where)\\b", "^(?:let'?s|today i want to) talk about", "^did you know\\b"],
+  "aiVoice": ["\\b(?:it'?s|this is|this isn'?t|it isn'?t)(?: not)? (?:just|only|about)\\b.{1,80}\\bit'?s\\b", "\\bdelv(?:e|ing)\\b", "\\bgame[ -]?chang\\w+", "\\bleverag\\w+", "\\bunlock\\w*", "\\blet that sink in\\b", "\\bhere'?s the (?:thing|kicker|truth)\\b", "\\bthe (?:best part|result)\\?", "\\bnavigat\\w+ the\\b", "\\bseamless\\w*", "\\bcutting[ -]edge\\b", "\\belevat\\w+", "\\btestament to\\b", "\\bat the end of the day\\b", "\\bcrucial\\b", "\\bpivotal\\b", "\\brevolutioni\\w+", "\\bsupercharg\\w+", "\\btransformative\\b", "\\bfast[ -]paced\\b", "\\bever[ -]evolving\\b", "\\bfull stop\\b"],
+  "attribution": ["\\b(?:according to|stud(?:y|ies)|surveys?|surveyed|reports?|reported|research|researchers|paper|article|authors|data from|found|says?|measured)\\b"],
+  "stopwords": ["the", "of", "and", "to", "is", "in", "that", "it", "for", "with", "was", "are", "on", "not", "but", "this", "who", "what", "when", "they", "you", "from", "have", "has", "an", "be", "or", "by", "which", "their"]
+}

@@ -77,6 +77,9 @@ jobs:
       - name: Validar skills com o binário recém-compilado
         working-directory: .
         run: node cli/dist/index.js validate
+      - name: Testes das skills (as que têm tests/)
+        working-directory: .
+        run: node scripts/run-skill-tests.mjs
 
   # macOS é informativo: fica fora do "CI ok" porque o runner às vezes demora a ser alocado
   # (estoura o timeout na fila) e isso não deve travar o merge.
