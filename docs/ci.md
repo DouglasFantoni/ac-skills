@@ -16,7 +16,7 @@ Tudo roda no GitHub Actions. Quase todos os gates rodam local com `sh scripts/ch
 ## Gates do `ci.yml`
 
 - **Convenções**: skill alterada exige `version` MAIOR no frontmatter (`scripts/check-skill-versions.sh`); título do PR em `pr-title.yml`.
-- **Testes**: `pnpm install --frozen-lockfile`, typecheck, build, vitest, `acs validate`.
+- **Testes**: `pnpm install --frozen-lockfile`, typecheck, build, vitest, `acs validate` e os testes das skills que têm `tests/` (`node --test "skills/**/tests/*.test.mjs"`, sem dependências).
 - **Segurança**: `scripts/scan.sh --all`, `scrub audit` (FAIL bloqueia; vale também para histórico de qualquer branch), gitleaks nos commits do push/PR (pulado em merge queue; sem upload de SARIF), cópias do `tm-buy.js` idênticas.
 - **Dependências**: `pnpm audit --audit-level high` (em PR só avisa; bloqueia no push da `main`).
 - **Lint**: actionlint e shellcheck.

@@ -71,6 +71,7 @@ A categoria existe só para organizar o repositório. Na instalação, cada skil
 | `ac-gasometro-plano-de-corte` | home | 0.1.1 |
 | `ac-mooble-planner` | home | 0.1.1 |
 | `ac-ticket-buyer` | leisure | 0.1.2 |
+| `ac-linkedin-publisher` | marketing | 0.1.0 |
 
 ## Instalador (`acs`)
 

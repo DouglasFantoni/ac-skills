@@ -1,0 +1,32 @@
+{
+  "_doc": "Regular expressions applied to unaccented lowercase text with straight quotes. 'bait' is matched per sentence.",
+  "bait": [
+    "^(?:just )?comment\\b.{0,60}\\b(?:below|and i'?ll|and i will|to get|to receive)\\b",
+    "^(?:just )?comment if you\\b",
+    "^(?:drop|type|write)\\b.{1,40}\\b(?:below|in the comments)\\b",
+    "^comment [\"']",
+    "^(?:drop|leave) (?:a|an|your) (?:comment|like|emoji)\\b(?! (?:in|on) the (?:pr|pull|code|diff|issue|ticket))",
+    "\\btag (?:someone|a friend|a colleague|a coworker|people|anyone)\\b",
+    "^(?:like|repost|share)(?: this)?(?: post)? if\\b",
+    "^(?:do you )?agree\\?"
+  ],
+  "residue": ["\\bas an ai\\b", "\\bas a (?:large )?language model\\b", "oaicite", "turn\\d+(?:search|view|news)\\d+", "contentreference", "\\bhere(?:'s| is) (?:the|your|a) (?:linkedin post|draft|revised version)"],
+  "jobSeeking": [
+    "\\bopen ?to ?work\\b",
+    "\\b(?:looking|searching) for (?:a |an |my )?(?:new |next )*(?:role|job|position|opportunit(?:y|ies)|challenge)s?\\b(?! (?:to|for) (?!me\\b))",
+    "\\b(?:open to|seeking|exploring) (?:a |an )?(?:new |next )*(?:role|job|position|opportunit(?:y|ies))s?\\b",
+    "\\b(?:hire me|available for hire|on the job market|between jobs|actively interviewing|if (?:your company is|you are|you're) hiring)\\b"
+  ],
+  "experience": [
+    "\\b(?:i|we)(?:'ve| have| had)?(?: \\w+ly| once| just| also| already| first| even)? (?:led|built|cut|reduced|migrated|shipped|managed|hired|mentored|designed|implemented|refactored|scaled|saved|launched|worked|spent|saw|seen|learned|ran|fixed|broke|rewrote|delivered|owned|interviewed|adopted|deployed|tested|measured|increased|lost|used|tried|moved|replaced|approved|reviewed)\\b",
+    "\\b(?:my|our) (?:\\w+ )?(?:job|team|company|squad|client|employer|project|codebase|repo|repository|org|startup|product|career|experience|manager|boss|system)s?\\b",
+    "\\bi (?:was|am) (?:the |a |an )?(?:tech lead|team lead|manager|cto|architect|lead)\\b",
+    "\\bi(?:'ve| have)(?: had)? \\w+ years\\b",
+    "\\bwhen i (?:joined|worked|started|was)\\b",
+    "\\b(?:years|decades?) of experience\\b"
+  ],
+  "genericOpening": ["^(?:i'?m |i am |we'?re |we are )?(?:so |very |super )?(?:excited|thrilled|happy|proud|humbled|delighted) to (?:share|announce)", "^in today'?s\\b", "^in (?:the|a) (?:world|era) (?:of|where)\\b", "^(?:let'?s|today i want to) talk about", "^did you know\\b"],
+  "aiVoice": ["\\b(?:it'?s|this is|this isn'?t|it isn'?t)(?: not)? (?:just|only|about)\\b.{1,80}\\bit'?s\\b", "\\bdelv(?:e|ing)\\b", "\\bgame[ -]?chang\\w+", "\\bleverag\\w+", "\\bunlock\\w*", "\\blet that sink in\\b", "\\bhere'?s the (?:thing|kicker|truth)\\b", "\\bthe (?:best part|result)\\?", "\\bnavigat\\w+ the\\b", "\\bseamless\\w*", "\\bcutting[ -]edge\\b", "\\belevat\\w+", "\\btestament to\\b", "\\bat the end of the day\\b", "\\bcrucial\\b", "\\bpivotal\\b", "\\brevolutioni\\w+", "\\bsupercharg\\w+", "\\btransformative\\b", "\\bfast[ -]paced\\b", "\\bever[ -]evolving\\b", "\\bfull stop\\b"],
+  "attribution": ["\\b(?:according to|stud(?:y|ies)|surveys?|surveyed|reports?|reported|research|researchers|paper|article|authors|data from|found|says?|measured)\\b"],
+  "stopwords": ["the", "of", "and", "to", "is", "in", "that", "it", "for", "with", "was", "are", "on", "not", "but", "this", "who", "what", "when", "they", "you", "from", "have", "has", "an", "be", "or", "by", "which", "their"]
+}

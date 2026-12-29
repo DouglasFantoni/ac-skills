@@ -1,0 +1,29 @@
+<!DOCTYPE html><html lang="pt"><head><meta charSet="utf-8"/><title>Retry sem orçamento derruba o serviço | Blog Exemplo</title>
+<meta name="description" content="Repetir chamadas ajuda até a fila crescer mais rápido do que o serviço consegue atender."/>
+<link rel="canonical" href="https://blog.example.com/pt/posts/retry-precisa-de-orcamento"/>
+<link rel="alternate" hrefLang="pt" href="https://blog.example.com/pt/posts/retry-precisa-de-orcamento"/>
+<link rel="alternate" hrefLang="en-US" href="https://blog.example.com/en-US/posts/retries-need-a-budget"/>
+<link rel="alternate" hrefLang="x-default" href="https://blog.example.com/en-US/posts/retries-need-a-budget"/>
+<meta property="og:title" content="Retry sem orçamento derruba o serviço | Blog Exemplo"/>
+<meta property="og:type" content="article"/>
+<meta property="og:image" content="https://cdn.example.com/uploads/capa.png"/>
+<meta property="article:published_time" content="2026-03-10T12:00:00.000Z"/>
+<meta property="article:tag" content="Arquitetura"/><meta property="article:tag" content="Confiabilidade"/>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Retry sem orçamento derruba o serviço", "description": "Repetir chamadas ajuda até a fila crescer mais rápido do que o serviço consegue atender.", "inLanguage": "pt", "author": {"@type": "Organization", "name": "Blog Exemplo"}, "datePublished": "2026-03-10T12:00:00.000Z"}</script></head>
+<body><nav><a href="/">Home</a></nav><main><article class="post"><img alt="" src="/capa.png"/><h1>Retry sem orçamento derruba o serviço</h1><p>Repetir chamadas ajuda até a fila crescer mais rápido do que o serviço consegue atender.</p>
+<p><time dateTime="2026-03-10T12:00:00.000Z">10/03/2026</time></p>
+<div><a href="https://share.example.com/send?text=x">WhatsApp</a><button type="button">Copiar link</button></div>
+<ul><li><span>Arquitetura</span></li><li><span>Confiabilidade</span></li></ul>
+<div class="content"><p>Toda biblioteca de HTTP oferece retry, e quase nenhuma pergunta quanto ele custa. Esta introdu&ccedil;&atilde;o vem antes de qualquer subt&iacute;tulo.</p>
+<h2>O que os dados mostram</h2>
+<p>Um <a href="https://estudo.example.org/retries">estudo com 31.073 incidentes</a> encontrou retries em 41,0% das quedas em cascata. &#x27;Repetir n&atilde;o &eacute; de gra&ccedil;a&#x27;, resume o texto. A Example Labs relata custo m&eacute;dio de R$ 3,5 mil por hora parada, com a ressalva de que &quot;a rela&ccedil;&atilde;o &eacute; apenas uma correla&ccedil;&atilde;o&quot;.</p>
+<p>O levantamento foi publicado em 28 de outubro de 2025 e ouviu dez empresas.</p>
+<h2>Uma pol&iacute;tica para come&ccedil;ar</h2>
+<div role="region"><table><thead><tr><th>Chamada</th><th>Retry</th><th>Limite</th></tr></thead><tbody><tr><td>Leitura idempotente</td><td>Sim</td><td>3 tentativas</td></tr><tr><td>Cobran&ccedil;a</td><td>S&oacute; com chave de idempot&ecirc;ncia</td><td>1 tentativa</td></tr></tbody></table></div>
+<ol><li>Me&ccedil;a a taxa de retry antes de mexer.</li><li>Defina um or&ccedil;amento de 10% do tr&aacute;fego:<ul><li>corte acima disso</li></ul></li></ol>
+<pre><code># isto e um comentario, nao um heading
+max_retries = 77
+</code></pre>
+<p>Um harness de teste robusto cobre o ecosystem inteiro, inclusive o bot de scraping &lt;interno&gt;.</p>
+<h2>O que n&atilde;o se sabe</h2>
+<p>Nenhuma fonte compara or&ccedil;amentos diferentes no mesmo sistema.<br/>O limite certo depende do custo de falhar.</p></div></article></main><footer><p>Rodapé fora do artigo 999</p></footer></body></html>

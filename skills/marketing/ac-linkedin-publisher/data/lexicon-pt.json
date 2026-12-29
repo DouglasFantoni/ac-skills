@@ -1,0 +1,36 @@
+{
+  "_doc": "Expressões regulares aplicadas ao texto sem acento, em minúsculas e com aspas retas. As de 'bait' valem por frase.",
+  "bait": [
+    "^(?:e so )?coment(?:a|e|ar)\\b.{0,60}\\b(?:abaixo|aqui|nos comentarios|que (?:eu )?(?:te )?(?:mando|envio)|e (?:eu )?(?:te )?(?:mando|envio|receba))",
+    "^coment(?:a|e) (?:[\"']|eu quero|quero\\b|sim\\b)",
+    "\\bmarqu?e (?:alguem|um amigo|uma amiga|uma pessoa|quem|um colega|aquele)",
+    "^(?:curt[ae]|compartilh[ae]|repost[ae]) (?:se|esse post se|este post se)\\b",
+    "\\bdeix[ae] (?:o |seu |um )?(?:like|curtida)",
+    "^(?:digit[ae]|escrev[ae]|mand[ae])\\b.{1,40}\\b(?:nos comentarios|nos coments|aqui embaixo)\\b",
+    "^(?:voce |voces )?concordam?(?: comigo)?\\?"
+  ],
+  "residue": ["como (?:um |uma )?(?:ia|inteligencia artificial|modelo de linguagem),? (?:eu |nao )", "aqui esta (?:o|um|uma|sua?) (?:post|versao|rascunho)"],
+  "jobSeeking": [
+    "\\b(?:em busca de|aberto a|aberta a|procurando|buscando|busco|procuro) (?:um |uma |por )?(?:nov[ao]s? )?(?:oportunidades?|vagas?|empregos?|recolocacao|desafios? profissiona(?:l|is))\\b(?! (?:de|para) (?!mim\\b|trabalho\\b|emprego\\b))",
+    "\\b(?:novos|proximos) desafios profissionais\\b",
+    "\\bdisponivel (?:para|no) (?:o )?(?:mercado|contratacao|novas oportunidades|novos projetos)",
+    "\\babert[oa] a (?:novas )?propostas\\b",
+    "\\b(?:me contrat[ae]|estou desempregad[oa]|em transicao de carreira|se sua empresa (?:esta|estiver) contratando)\\b"
+  ],
+  "experience": [
+    "\\b(?:liderei|implementei|implantei|reduzi|migrei|construi|criei|desenvolvi|coordenei|gerenciei|contratei|demiti|entreguei|aumentei|economizei|cortei|escalei|refatorei|projetei|mentorei|trabalhei|aprendi|errei|apanhei|quebrei|consertei|adotei|configurei|apliquei|entrevistei|revisei|aprovei|testei|medi)\\b",
+    "\\b(?:lideramos|implementamos|implantamos|reduzimos|migramos|construimos|desenvolvemos|entregamos|aumentamos|economizamos|cortamos|escalamos|refatoramos|contratamos|adotamos|quebramos|testamos|medimos)\\b",
+    "\\b(?:eu|ja) (?:vi|tive|passei|participei|fiz|perdi|ganhei|usei|rodei)\\b",
+    "\\b(?:meu|minha|meus|minhas|nosso|nossa|nossos|nossas) (?:ultim[oa]s? |antig[oa]s? |primeir[oa]s? )?(?:emprego|time|equipe|squad|empresa|cliente|projeto|repositorio|codigo|produto|carreira|experiencia|chefe|gestor|startup|sistema)s?\\b",
+    "\\ba gente (?:cortou|reduziu|migrou|fez|passou|perdeu|teve|usou|viu|adotou|trocou|criou|lancou|quebrou|implementou|testou)\\b",
+    "\\b(?:eu )?fui (?:o |a |um |uma )?(?:tech lead|lider|gerente|responsavel|cto|coordenador\\w*|arquitet[oa])\\b",
+    "\\b(?:trabalho|programo|desenvolvo|lidero)\\b.{0,40}\\bha \\w+ anos\\b",
+    "\\bno ultimo (?:projeto|emprego|time) que\\b",
+    "\\bquando (?:eu )?(?:entrei|trabalhava|cheguei|assumi)\\b",
+    "\\b(?:anos|decadas?) de (?:experiencia|carreira|estrada)\\b"
+  ],
+  "genericOpening": ["^(?:estou |muito )?(?:feliz|animad[oa]|empolgad[oa]|orgulhos[oa]) em (?:anunciar|compartilhar)", "^e com (?:muita |grande )?(?:alegria|orgulho|satisfacao)", "^(?:no mundo|nos dias|no cenario|na era) (?:de hoje|atual|digital|da ia)", "^(?:hoje|vou) (?:eu )?(?:quero|vou|vim)? ?(?:falar|compartilhar)", "^voce sabia que"],
+  "aiVoice": ["\\bnao (?:e|se trata de) (?:so|apenas|somente|sobre)\\b.{1,80}\\b(?:e sobre|mas (?:sim|tambem)|e sim)\\b", "\\b(?:vale|e importante) (?:ressaltar|destacar|lembrar|notar)\\b", "\\bmergulh(?:ar|e|amos|o)\\b", "\\bjornada\\b", "\\bdivisor de aguas\\b", "\\brevolucion\\w+", "\\bpotencializ\\w+", "\\balavanc\\w+", "\\bdesbloque\\w+", "\\bem constante evolucao\\b", "\\bcrucial\\b", "\\bfundamental\\b", "\\bem ultima analise\\b", "\\bno fim do dia\\b", "\\bsimples assim\\b", "\\ba verdade e que\\b", "\\be sabe o que\\b", "\\bo resultado\\?", "\\btransformador\\w*", "\\bde ponta\\b", "\\bcada vez mais\\b"],
+  "attribution": ["\\b(?:segundo|conforme|de acordo com|estudos?|pesquisas?|relatorios?|levantamentos?|artigo|autores|dados d[aeo]s?|mediu|mediram|relatam?|diz(?:em)?)\\b"],
+  "stopwords": ["que", "de", "nao", "para", "com", "uma", "os", "da", "em", "por", "mais", "como", "mas", "ou", "foi", "quando", "quem", "ao", "dos", "das", "sem", "isso", "esse", "essa", "ele", "ela", "voce", "tem", "ser", "sao"]
+}

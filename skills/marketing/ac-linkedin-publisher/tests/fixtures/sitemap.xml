@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<url><loc>https://blog.example.com/pt</loc></url>
+<url><loc>https://blog.example.com/pt/posts/artigo-antigo</loc><lastmod>2026-01-05T10:00:00.000Z</lastmod></url>
+<url><loc>https://blog.example.com/en-US/posts/retries-need-a-budget</loc><lastmod>2026-03-10T12:00:00.000Z</lastmod></url>
+<url><loc>https://blog.example.com/pt/posts/retry-precisa-de-orcamento</loc><lastmod>2026-03-10T12:00:01.000Z</lastmod></url>
+<url><loc>https://outro.example.net/pt/posts/host-de-fora</loc><lastmod>2026-04-01T10:00:00.000Z</lastmod></url>
+</urlset>

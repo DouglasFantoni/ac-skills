@@ -1,0 +1,29 @@
+<!DOCTYPE html><html lang="en-US"><head><meta charSet="utf-8"/><title>Retries without a budget take the service down | Blog Exemplo</title>
+<meta name="description" content="Retrying helps until the queue grows faster than the service can drain it."/>
+<link rel="canonical" href="https://blog.example.com/en-US/posts/retries-need-a-budget"/>
+<link rel="alternate" hrefLang="en-US" href="https://blog.example.com/en-US/posts/retries-need-a-budget"/>
+<link rel="alternate" hrefLang="pt" href="https://blog.example.com/pt/posts/retry-precisa-de-orcamento"/>
+<link rel="alternate" hrefLang="x-default" href="https://blog.example.com/en-US/posts/retries-need-a-budget"/>
+<meta property="og:title" content="Retries without a budget take the service down | Blog Exemplo"/>
+<meta property="og:type" content="article"/>
+<meta property="og:image" content="https://cdn.example.com/uploads/capa.png"/>
+<meta property="article:published_time" content="2026-03-10T12:00:00.000Z"/>
+<meta property="article:tag" content="Architecture"/><meta property="article:tag" content="Reliability"/>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Retries without a budget take the service down", "description": "Retrying helps until the queue grows faster than the service can drain it.", "inLanguage": "en-US", "author": {"@type": "Organization", "name": "Blog Exemplo"}, "datePublished": "2026-03-10T12:00:00.000Z"}</script></head>
+<body><nav><a href="/">Home</a></nav><main><article class="post"><img alt="" src="/capa.png"/><h1>Retries without a budget take the service down</h1><p>Retrying helps until the queue grows faster than the service can drain it.</p>
+<p><time dateTime="2026-03-10T12:00:00.000Z">10/03/2026</time></p>
+<div><a href="https://share.example.com/send?text=x">WhatsApp</a><button type="button">Copy link</button></div>
+<ul><li><span>Architecture</span></li><li><span>Reliability</span></li></ul>
+<div class="content"><p>Every HTTP library offers retries, and almost none asks what they cost. This introduction comes before any heading.</p>
+<h2>What the data shows</h2>
+<p>A <a href="https://study.example.org/retries">study of 31,073 incidents</a> found retries in 41.0% of cascading outages. Example Labs reports an average cost of $3.5 million per year, noting that &ldquo;the relationship is only a correlation&rdquo;.</p>
+<p>The survey came out on October 28, 2025 and covered ten companies.</p>
+<h2>A starting policy</h2>
+<table><tr><th>Call</th><th>Retry</th><th>Limit</th></tr><tr><td>Idempotent read</td><td>Yes</td><td>3 attempts</td></tr><tr><td>Charge</td><td>Only with an idempotency key</td><td>1 attempt</td></tr></table>
+<ol><li>Measure the retry rate before touching anything.</li><li>Set a budget of 10% of traffic.</li></ol>
+<pre><code># this is a comment, not a heading
+max_retries = 77
+</code></pre>
+<p>A robust test harness covers the whole ecosystem, including the scraping bot.</p>
+<h2>What is not known</h2>
+<p>No source compares different budgets in the same system. The right limit depends on what a failure costs.</p></div></article></main><footer><p>Rodapé fora do artigo 999</p></footer></body></html>
