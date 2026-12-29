@@ -295,3 +295,65 @@ test('falsos positivos de isca e busca de emprego', () => {
   clean('engagement-bait', 'en', add('en', 'Type checks catch more than tired eyes, in the comments on a diff or elsewhere.'));
   clean('job-seeking', 'en', add('en', 'A bot seeking a new position in the queue.'));
 });
+
+// amostras novas, por regra: [idioma, frase, deve ser pega]
+const SAMPLES = {
+  'invented-experience': [
+    ['pt', 'Lembro de quando o time perdeu uma semana com isso.', true], ['pt', 'Quando cuidava da infra de uma fintech, bot não aprovava nada.', true], ['pt', 'Já tinha colocado no ar antes do aviso.', true],
+    ['pt', 'Teríamos subido o bug sem o dono do código.', true], ['pt', 'O que achamos depois de ligar surpreendeu a empresa.', true], ['pt', 'Mantenho três pipelines assim.', true],
+    ['en', 'I’d already deployed it before the docs warned anyone.', true], ['en', 'We would have shipped the bug.', true],
+    ['pt', 'Migrei the whole pipeline to the cloud and it was the best call of the year.', true],
+    ['en', 'To me the survey is weak evidence.', false], ['en', 'Honestly, I expected a lower rate.', false], ['en', 'Let me be blunt: a list is a decision.', false], ['en', 'I keep wondering who answers for it.', false],
+    ['en', 'Call me conservative, but a budget is cheap.', false], ['en', 'Nobody asked me, but the budget matters.', false], ['en', 'I would have liked a larger sample.', false], ['en', 'I’d never let a retry touch billing.', false],
+    ['en', 'Deploys to us-east-1 follow the same rule.', false], ['en', 'A Type I error is a retry that should not happen.', false], ['en', 'For i in the list of calls, check the owner.', false],
+    ['pt', 'Se eu tivesse que escolher um controle, seria o orçamento.', false], ['pt', 'Não vejo um padrão seguro aqui.', false], ['pt', 'Convenhamos: build verde não é revisão.', false], ['pt', 'Pode me chamar de conservador.', false],
+    ['pt', 'Quem usa Vim ou VS Code revisa igual.', false], ['pt', 'O capítulo VI do guia fala de testes.', false], ['pt', 'Uso de retry cresceu.', false], ['pt', 'Teríamos outro cenário com orçamento.', false], ['pt', 'Quando faltava orçamento, a fila crescia.', false],
+  ],
+  'engagement-bait': [
+    ['en', 'Follow for more posts like this.', true], ['en', 'Repost so your team sees it.', true], ['en', 'Reply "list" and get it.', true], ['en', 'What do you think?', true], ['en', 'Save for later.', true], ['en', 'Tag your manager.', true],
+    ['pt', 'Segue para mais posts assim.', true], ['pt', 'Marca o colega que cuida do CI.', true], ['pt', 'O que você acha?', true], ['pt', 'Deixe sua opinião nos comentários.', true], ['pt', 'Manda pro seu tech lead.', true],
+    ['en', 'Follow the critical path from input to output.', false], ['en', 'Save the trial log.', false], ['en', 'Reply to the bot as you would to a person.', false], ['en', 'Repost-style changelogs do not help.', false], ['en', 'Share the plan with the code owner.', false],
+    ['pt', 'Siga um caminho crítico.', false], ['pt', 'Marque a versão só depois do CI.', false], ['pt', 'Salve o registro do teste.', false], ['pt', 'Envie o diff de volta para o autor.', false], ['pt', 'Deixe o comentário onde o código está.', false],
+  ],
+  'job-seeking': [
+    ['en', 'Seeking a staff engineer position.', true], ['en', 'Actively looking.', true], ['en', 'Available immediately.', true], ['en', 'Freelance slots open from January.', true], ['en', 'If your team is hiring seniors, reach out.', true],
+    ['pt', 'Busco posição de staff engineer.', true], ['pt', 'Disponível de imediato.', true], ['pt', 'Considerando novas posições.', true], ['pt', 'Quero mudar de empresa.', true], ['pt', 'Aceito convites para entrevistas.', true],
+    ['en', 'The bot is not looking for a job; it wants a rule.', false], ['en', 'Available evidence is thin.', false], ['en', 'Teams hiring juniors should protect time.', false], ['en', 'Seeking consensus slows the merge.', false],
+    ['pt', 'Quero um contrato claro entre serviços.', false], ['pt', 'Aberto a interpretação, esse padrão.', false], ['pt', 'Procurando a causa do bug, o time achou outra.', false], ['pt', 'Disponível no plano Enterprise.', false],
+  ],
+  'vague-quantity': [
+    ['en', 'A third of all merges skip it.', true], ['en', 'Time fell by two-thirds.', true], ['en', 'Adoption grew fivefold.', true], ['en', 'Incidents quintupled.', true], ['en', 'Nine out of ten engineers agree.', true], ['en', 'Most teams skip it.', true],
+    ['pt', 'Um terço dos merges passa.', true], ['pt', 'Um quarto dos PRs quebra.', true], ['pt', 'O uso quintuplicou.', true], ['pt', 'Quase uma centena de times testou.', true],
+    ['en', 'The trial lasts a quarter.', false], ['en', 'Use a scaffold.', false], ['pt', 'O código duplicado fica.', false],
+  ],
+  'number-without-source': [
+    ['en', 'Node 22 or Python 3 does not matter here.', false], ['en', 'ISO 27001 auditors will ask.', false], ['pt', 'Node 22 ou Python 3, tanto faz.', false], ['pt', 'Quase ninguém lê diff de mil linhas.', false], ['en', 'It is a 50/50 call.', false],
+    ['en', 'In Brazil 40 teams tried it.', true], ['en', 'Python 73% faster.', true], ['en', 'About 73 of them.', true],
+  ],
+  link: [
+    ['en', 'See example。com for more.', true], ['en', 'More at example[dot]com.', true], ['en', 'More at hxxps://example.com.', true], ['en', 'See Example.com now.', true],
+    ['en', 'Edit main.tf, schema.prisma, app.vue and .env.example.', false], ['en', 'Socket.io and Deno.land users, same rule.', false],
+  ],
+  'invisible-char': [['en', 'a\uFE0Fb', true], ['en', 'a\u{E0100}b', true], ['en', 'a\uFFFCb', true], ['en', 'Keycap 1\uFE0F\u20E3 and heart \u2764\uFE0F stay.', false]],
+  'blocked-term': [['pt', 'Na Empresa/Fictícia.', true], ['pt', 'Na Empresa Fictícia™.', true], ['pt', 'Na Empr3sa Fictíc1a.', true], ['pt', 'Uma empresa qualquer.', false]],
+};
+test('amostras da segunda revisão: pega o que deve e não barra opinião nem nome técnico', () => {
+  for (const [rule, list] of Object.entries(SAMPLES)) for (const [lang, text, caught] of list) assert.equal(rulesOf(run(lang, add(lang, text))).includes(rule), caught, `${rule}: ${text}`);
+});
+
+test('gancho com determinante e substantivo passa; pronome solto, não', () => {
+  for (const [lang, chosenHook, caught] of [
+    ['en', 'This default looks harmless until it counts everywhere.', false], ['en', 'However you configure it, a blank list is a decision.', false], ['en', 'So far, nobody measured it.', false], ['pt', 'Esse padrão parece seguro até a fila crescer.', false],
+    ['en', 'This is why retries fail.', true], ['en', 'However, retries fail.', true], ['pt', 'Esse é o problema do retry.', true], ['pt', 'Isso falha na pior hora.', true],
+  ]) assert.equal(rulesOf(run(lang, { chosenHook })).includes('dangling-opener'), caught, chosenHook);
+});
+
+test('hashtag com nome técnico numerado passa; com dado, não', () => {
+  clean('number-without-source', 'en', { hashtags: ['web3'] });
+  for (const tag of ['top10', '73percent', 'Top100Devs']) assert.ok(rulesOf(run('en', { hashtags: [tag] })).includes('number-without-source'), tag);
+});
+
+test('cópia do blog aponta todas as frases copiadas de uma vez', () => {
+  const r = run('en', add('en', 'Every HTTP library offers retries, and almost none asks what they cost the service behind them. Example Labs reports an average cost of $3.5 million per year, noting that the relationship is only a correlation.'));
+  assert.equal(r.findings.filter((f) => f.rule === 'copied-from-blog').length, 2);
+});

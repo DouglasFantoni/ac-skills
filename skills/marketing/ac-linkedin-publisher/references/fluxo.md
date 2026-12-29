@@ -5,7 +5,7 @@
 ```
 ~/.ac-linkedin/            (ou $LINKEDIN_PUBLISHER_HOME)
   config.json
-  ledger.jsonl             só acrescenta: prepared, published, metrics, skipped
+  ledger.jsonl             só acrescenta: prepared, published, metrics, skipped, unskipped
   runs/<slug>--<idioma>/
     source.json  brief.md  draft.json  lint.json
     review-pack.md  review.json  review-log.json  approval.json
@@ -91,6 +91,12 @@ devem ser revistos depois de 10 ou mais posts próprios:
 - **Hash**: cobre post, comentário, texto alternativo e a versão do artigo. Se o artigo mudar, refaça a
   partir do `extract`.
 - `approve` e `package` rodam os gates de novo; `lint.json` é só registro.
+
+- **Atribuição** é só aviso, e falha nos dois sentidos: o script reconhece palavra de fonte ("segundo",
+  "study") ou nome citado no trecho do artigo, e não sabe se é a fonte certa. Confira cada número de
+  terceiro à mão.
+- **Disfarces** de nome vetado (letra trocada por número, pontos, espaços, alfabeto parecido) são
+  desfeitos; abreviação ("S. João") e erro de grafia não. Liste-os no arquivo.
 
 ## Link no corpo ou no comentário
 

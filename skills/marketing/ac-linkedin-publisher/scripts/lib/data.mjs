@@ -26,18 +26,22 @@ export function detectLang(text, fallback) {
   return stopwordCount(text, other) > stopwordCount(text, fallback) ? other : fallback;
 }
 
+// US, us-east-1, I/O, i.e., "Type I", "for i in", capitulo VI e o editor Vim: parecem pronome ou verbo e nao sao
+const NOT_PERSON = /\bUS\b|\bU\.S\.|\bus-[a-z]+(?:-\d)?\b|\bI\/O\b|\bi\.e\.|\b(?:Type|Phase|Part|Chapter|Class|Tier|Level|Act) [IVX]+\b|\b[Ff]or i\b|\bi(?=\s*[=<+\]])|\b[VXL]+I{1,3}\b|\bVIM\b|(?<=\S )Vim\b|^Vim(?= (?!d[eao]s?\b|para\b|pra\b))/g;
+
 /**
  * Marcas de primeira pessoa que nao sao opiniao, condicional nem referencia ao proprio artigo.
  * `proven` sao frases do autor ja provadas: saem do texto antes da busca.
  */
 export function firstPerson(sentence, lang, proven = []) {
   const l = detectLang(sentence, lang);
-  // "US", "I/O" e "i.e." nao sao pronome; emoji e bullet antes da frase nao atrapalham o ^
-  const plain = (s) => fold(s.replace(/\bUS\b|\bU\.S\.|\bI\/O\b|\bi\.e\./g, ' ')).replace(/^[^\p{L}\p{N}]+/u, '');
+  // frase em outro idioma pode misturar os dois: valem as duas listas
+  const langs = l === lang ? [l] : [l, lang];
+  const plain = (s) => fold(s.replace(NOT_PERSON, ' ~ ')).replace(/^[^\p{L}\p{N}]+/u, '');
   let text = plain(sentence);
   for (const p of proven.map(plain)) text = p.includes(text) ? '' : text.replace(p, ' ~ ');
   // citacao de 3+ palavras e conferida contra o artigo por outro gate
   text = text.replace(/"[^"]*"/g, (q) => (words(q).length >= 3 ? ' ~ ' : q));
-  for (const re of LEXICON[l].allowedFirstPerson) text = text.replace(re, ' ~ ');
-  return LEXICON[l].firstPerson.flatMap((re) => text.match(re) ?? []);
+  for (const re of langs.flatMap((x) => LEXICON[x].allowedFirstPerson)) text = text.replace(re, ' ~ ');
+  return langs.flatMap((x) => LEXICON[x].firstPerson).flatMap((re) => text.match(re) ?? []);
 }

@@ -20,6 +20,8 @@ const WORDS = {
     hundred: 100, thousand: 1000, million: 1e6, billion: 1e9,
   },
 };
+// "mil linhas" e "a hundred teams" costumam ser forca de expressao: aviso, nao bloqueio
+const ROUND = new Set(['cem', 'mil', 'hundred', 'thousand']);
 const JOIN = { pt: '(?: e | )', en: '(?:-| and | )' };
 const wordRe = (lang, times) => {
   const any = Object.keys(WORDS[lang]).join('|');
@@ -43,7 +45,9 @@ function wordsValue(tokens, table) {
   return total + group;
 }
 // expressoes prontas que nao sao dado
-const IDIOMS = /\b24\/7\b|\b10x (?:engineer|developer|dev|engenheir[oa])s?\b|\b(?:dev|engenheir[oa])s? 10x\b/gi;
+// Software e norma levam numero no nome (Node 22, ISO 27001). Lista curta de proposito: "Brasil 40" nao e versao.
+const NAMED = /\b(?:ISO|IEC|IEEE|RFC|PEP|ES|ECMA|NIST|SOC|CWE|HTTP|TLS|Node(?:\.js)?|Python|Java|JDK|Go|Rust|PHP|Ruby|Rails|Swift|Kotlin|TypeScript|React|Angular|Vue|Next(?:\.js)?|Svelte|Django|Laravel|Spring(?: Boot)?|Postgres(?:QL)?|MySQL|MongoDB|Redis|Ubuntu|Debian|Windows|Android|iOS|macOS|Chrome|Tailwind|Vite|Webpack|ESLint|Terraform|Kubernetes|GPT|Claude|Gemini|Llama)(?: v)? \d+(?:\.\d+)*\b(?!\s?(?:%|x\b|percent|por cento|times\b|vezes\b)|[.,]\d)/g;
+const IDIOMS = /\b24\/7\b|\b50\/50\b|\b10x (?:engineer|developer|dev|engenheir[oa])s?\b|\b(?:dev|engenheir[oa])s? 10x\b/gi;
 
 // depois de numero por extenso, estas palavras indicam que nao ha substantivo contado
 const NOT_NOUN = new Set('de do da dos das e ou que a o as os em no na of the and or to in on at is are was were a an'.split(' '));
@@ -117,7 +121,7 @@ function extractDates(text, lang, push) {
  * `word` marca quantidade pequena por extenso ou ordinal, que so gera aviso. Numero colado a letra (S3, OAuth2, GPT-5) e nome, nao dado; marcador de lista tambem fica de fora.
  */
 export function parseNumbers(input, lang) {
-  const original = input.replace(/\d\uFE0F?\u20E3/g, blank).replace(IDIOMS, blank).normalize('NFKC'); // emoji 1️⃣ fora; ７３ vira 73
+  const original = input.replace(/\d\uFE0F?\u20E3/g, blank).replace(IDIOMS, blank).replace(NAMED, blank).normalize('NFKC'); // emoji 1️⃣ fora; ７３ vira 73
   const out = [];
   const push = (n) => out.push({ ...n, raw: original.slice(n.index, n.index + n.length).trim().replace(/[.,]$/, '') });
   let text = foldSameLength(original).replace(/https?:\/\/\S+/g, blank);
@@ -183,7 +187,7 @@ export function parseNumbers(input, lang) {
     const kind = !tail ? 'count' : /vezes|times/.test(tail) ? 'times' : 'percent';
     // "um", "uma" e "one" sozinhos sao artigo; ate dez, so conta seguido de substantivo
     if (kind === 'count' && (value === 1 || (value <= 10 && (!next || NOT_NOUN.has(next.slice(1)))))) continue;
-    push({ kind, value, index: m.index, length: phrase.length, ...(value <= 10 && kind !== 'percent' && { word: true }) });
+    push({ kind, value, index: m.index, length: phrase.length, ...((value <= 10 || ROUND.has(phrase)) && kind !== 'percent' && { word: true }) });
   }
   return out.sort((a, b) => a.index - b.index);
 }

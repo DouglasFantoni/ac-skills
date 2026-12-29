@@ -6,7 +6,7 @@ import { evidenceHolds, loadFacts, supports } from './facts.mjs';
 import { parseNumbers, sameNumber } from './numbers.mjs';
 import { LINK_TOKEN, draftProblems, render } from './render.mjs';
 import { blockedTerms, nextSlot, publishedPosts, readLedger } from './state.mjs';
-import { clip, fold, maskTerm, norm, overlap, paragraphs, properNames, quotedSpans, sentences, shingles, termRe, words } from './text.mjs';
+import { clip, disguises, fold, maskTerm, norm, overlap, paragraphs, properNames, quotedSpans, sentences, shingles, termRe, words } from './text.mjs';
 
 const PLACEHOLDER = {
   any: /\{\{(?!LINK\}\})[^}\n]*\}\}|\[(?:my take|your|seu|sua|insira|insert|placeholder|todo|tbd|xx+)\b[^\]\n]*\]|\b(?:FIXME|TBD)\b/giu,
@@ -16,11 +16,13 @@ const PLACEHOLDER = {
 const HOOK_SLOTS = HOOKS.flatMap((h) => Object.values(h.pattern)).flatMap((p) => p.match(/\{[^}]+\}/g) ?? []);
 const RAW_URL = /https?:\/\/\S+|(?<![\w@./-])(?:[\w-]+\.)+[a-z]{2,24}(?![\w-])(?:\/\S*)?/gi;
 // nome.extensao de arquivo e de codigo nao vira link; "fim.Outra" e ponto sem espaco
-const NOT_A_HOST = /\.(?:[cm]?[jt]sx?|mdx?|json|ya?ml|toml|lock|env|log|txt|csv|xml|html|css|py|sh|rs|go|rb|java|sql|exe|dll)(?:\/|$)|\.[A-Z][a-z]+$|^(?:asp\.net|ASP\.NET)$/;
+const NOT_A_HOST = /\.(?:[cm]?[jt]sx?|mdx?|json|ya?ml|toml|lock|env|log|txt|csv|xml|html|css|py|sh|rs|go|rb|java|sql|exe|dll|tf|tfvars|prisma|proto|gradle|vue|svelte|kt|swift|php|cs|conf|cfg|ini)(?:\/|$)|^env\.\w+$|\.[A-Z][a-z]+$|^(?:asp\.net|ASP\.NET)$|^[A-Z][a-z]+\.(?:io|land)$/;
+// "site[dot]com", "hxxps" e o ponto chines sao o mesmo link disfarcado
+const undisguiseUrl = (s) => s.normalize('NFKC').replace(/\u3002/g, '.').replace(/\s?[[(](?:dot|ponto|\.)[\])]\s?/gi, '.').replace(/hxxp/gi, 'http');
 const MARKDOWN = [/```/g, /^#{1,6}\s\S.*$/gm, /\*\*(?=[^\s*])[^*\n]*(?<=[^\s*])\*\*/g, /\[[^\]\n]+\]\([^)\n]+\)/g];
 const PICTO = '\\p{Extended_Pictographic}';
 // controle, formato e letras que nao desenham nada; ZWJ so vale dentro de emoji
-const INVISIBLE = new RegExp(`(?![\\u200D\\n\\r\\t])[\\p{Cf}\\p{Cc}\\p{Zl}\\p{Zp}]|[\\u034F\\u115F\\u1160\\u17B4\\u17B5\\u2800\\u3164\\uFFA0\\uFE00-\\uFE0E]|(?<!${PICTO}[\\uFE0F\\u{1F3FB}-\\u{1F3FF}]?)\\u200D|\\u200D(?!${PICTO})`, 'gu');
+const INVISIBLE = new RegExp(`(?![\\u200D\\n\\r\\t])[\\p{Cf}\\p{Cc}\\p{Zl}\\p{Zp}]|[\\u034F\\u115F\\u1160\\u17B4\\u17B5\\u2800\\u3164\\uFFA0\\uFFFC\\uFE00-\\uFE0E\\u{E0100}-\\u{E01EF}]|(?<![${PICTO}\\u{1F3FB}-\\u{1F3FF}0-9#*])\\uFE0F|(?<!${PICTO}[\\uFE0F\\u{1F3FB}-\\u{1F3FF}]?)\\u200D|\\u200D(?!${PICTO})`, 'gu');
 // letra cirilica ou grega disfarcada no meio de palavra latina (μs e unidade)
 const MIXED_SCRIPT = /(?=[\p{L}]*\p{Script=Latin})(?=\p{L}*[\p{Script=Cyrillic}\p{Script=Greek}])(?![\p{L}]*[μµ])\p{L}{3,}/gu;
 
@@ -46,7 +48,7 @@ const GATES = {
     ...tagNumbers.map((t) => `número sem origem na hashtag: ${t}`),
   ],
   'number-word': ({ numbers }) => numbers.filter((n) => n.word && !n.origin).map((n) => `quantidade pequena sem origem no artigo: "${n.raw}" (em "${clip(n.sentence)}")`),
-  'vague-quantity': ({ prose, lang, corpus }) => lexiconHits('vagueQuantity', prose, [lang]).filter((h) => !fold(corpus).includes(h)).map((h) => `quantidade vaga que o artigo não traz: "${h}"`),
+  'vague-quantity': ({ prose, lang, corpus }) => lexiconHits('vagueQuantity', prose, [lang]).filter((h) => !termRe(h).test(fold(corpus))).map((h) => `quantidade vaga que o artigo não traz: "${h}"`),
   'quote-not-literal': ({ prose, corpus }, r) =>
     quotedSpans(prose)
       .map((q) => q.replace(/[.,;:!?…]+$/, ''))
@@ -58,7 +60,10 @@ const GATES = {
     sentences(prose)
       .filter((s) => firstPerson(s, lang, proofs.map((p) => p.text)).length)
       .map((s) => `primeira pessoa sem prova: "${clip(s)}". Prove com claim author ou authorLine, ou reescreva como opinião ou no impessoal`),
-  'blocked-term': ({ post, comment, altText, terms }) => terms.filter((t) => [post, comment, altText].some((x) => termRe(t).test(fold(x)) || termRe(t).test(fold(x).replace(/(?<=(?<!\p{L})\p{L}) (?=\p{L}(?!\p{L}))/gu, '')))).map((t) => `termo vetado: ${maskTerm(t)}`),
+  'blocked-term': ({ post, comment, altText, terms }) => {
+    const texts = [post, comment, altText].flatMap(disguises);
+    return terms.filter((t) => texts.some((x) => termRe(t).test(x))).map((t) => `termo vetado: ${maskTerm(t)}`);
+  },
   'job-seeking': ({ prose, config }) => (config.jobSeekingAllowed ? [] : sentences(prose).flatMap((s) => lexiconHits('jobSeeking', s)).map((h) => `revela busca de emprego: "${h}"`)),
   'engagement-bait': ({ prose }) => sentences(prose).flatMap((s) => lexiconHits('bait', s).map((h) => `isca de engajamento: "${h}"`)),
   'fake-bold': ({ post, altText }) => (/[\u{1D400}-\u{1D7FF}]/u.test(post + altText) ? ['negrito/itálico Unicode falso: ilegível para leitor de tela e busca'] : []),
@@ -69,7 +74,7 @@ const GATES = {
   ],
   link: ({ draft, source }) => {
     const article = source.blocks.map((b) => b.text.replace(/https?:\/\/\S+/g, ' ')).join('\n').toLowerCase();
-    const typed = hits(`${draft.chosenHook}\n${draft.body}\n${draft.altText}`.normalize('NFKC'), RAW_URL).filter((u) => /^https?:/i.test(u) || !(NOT_A_HOST.test(u) || article.includes(u.toLowerCase())));
+    const typed = hits(undisguiseUrl(`${draft.chosenHook}\n${draft.body}\n${draft.altText}`), RAW_URL).filter((u) => /^https?:/i.test(u) || !(NOT_A_HOST.test(u) || article.includes(u.toLowerCase())));
     const out = typed.map((u) => `URL digitada no texto: ${clip(u, 60)} (use só ${LINK_TOKEN})`);
     const count = draft.body.split(LINK_TOKEN).length - 1;
     const expected = draft.linkPlacement === 'body' ? 1 : 0;
@@ -83,10 +88,10 @@ const GATES = {
       .map((p) => `mesmo artigo, idioma e ângulo já publicados em ${p.publishedAt.slice(0, 10)}`),
   'copied-from-blog': ({ prose, source }, r) => {
     // por frase (ou celula), sem partir palavra com hifen: a sequencia nao atravessa paragrafo
-    const runs = (text) => sentences(text).flatMap((s) => [...shingles(fold(s).split(' ').map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}%]+$/gu, '')).filter(Boolean), r.words)]);
-    const article = new Set(source.blocks.flatMap((b) => (b.type === 'row' ? b.text.split(' | ') : [b.text])).flatMap(runs));
-    const copied = prose.split(/["\u201C\u201D][^"\u201C\u201D]*["\u201C\u201D]/).flatMap(runs).filter((s) => article.has(s));
-    return copied.length ? [`${r.words}+ palavras seguidas iguais ao artigo: "${clip(copied[0])}". Reescreva ou cite entre aspas duplas`] : [];
+    const runs = (sentence) => [...shingles(fold(sentence).split(' ').map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}%]+$/gu, '')).filter(Boolean), r.words)];
+    const article = new Set(source.blocks.flatMap((b) => (b.type === 'row' ? b.text.split(' | ') : [b.text])).flatMap(sentences).flatMap(runs));
+    return prose.split(/["\u201C\u201D][^"\u201C\u201D]*["\u201C\u201D]/).flatMap(sentences).filter((s) => runs(s).some((x) => article.has(x)))
+      .map((s) => `${r.words}+ palavras seguidas iguais ao artigo: "${clip(s)}". Reescreva ou cite entre aspas duplas`);
   },
   'hooks-count': ({ draft }, r) => (draft.hooks.filter((h) => h.trim()).length !== r.count ? [`são ${r.count} ganchos; há ${draft.hooks.filter((h) => h.trim()).length}`] : []),
   'hooks-overlap': ({ draft }, r) =>
@@ -201,7 +206,7 @@ function buildContext(run, draft, config, now) {
   return {
     ...rendered, draft, source, config, ledger, published, lang, now, holds, numbers, proofs,
     altNumbers: parseNumbers(rendered.altText, lang).filter((n) => !n.word && !originOf(n, rendered.altText)),
-    tagNumbers: draft.hashtags.filter((t) => /\d/.test(t) && !fold(source.blocks.map((b) => b.text).join(' ')).replace(/[^\p{L}\p{N}]/gu, '').includes(fold(t).replace(/[^\p{L}\p{N}]/gu, ''))),
+    tagNumbers: draft.hashtags.filter((t) => /\d/.test(t) && !(/^#?\p{L}+\d{1,2}$/u.test(t) && !/^#?(?:top|mais|over|only)/i.test(t)) && !fold(source.blocks.map((b) => b.text).join(' ')).replace(/[^\p{L}\p{N}]/gu, '').includes(fold(t).replace(/[^\p{L}\p{N}]/gu, ''))),
     terms: blockedTerms(config),
     corpus: norm([source.title, source.description, ...source.blocks.map((b) => b.text), userLine, ...fileClaims.map((c) => c.evidence.quote)].join('\n')).toLowerCase(),
     sameArticle: published.filter((p) => p.canonical === source.canonical && p.lang === lang),

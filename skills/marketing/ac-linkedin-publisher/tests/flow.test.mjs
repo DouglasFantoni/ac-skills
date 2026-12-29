@@ -41,7 +41,7 @@ for (const lang of ['pt', 'en']) {
     const read = (f) => readFileSync(ws.file('runs', run, 'package', f), 'utf8');
     const post = read('post.txt');
     assert.ok(post.startsWith(DRAFTS[lang].chosenHook) && !post.includes('\r'));
-    assert.match(post, new RegExp(`${URLS[lang]}\\?utm_source=linkedin&utm_medium=social&utm_campaign=[a-z-]+&utm_content=body`));
+    assert.ok(post.includes(`${URLS[lang]}?utm_source=linkedin&utm_medium=social&utm_campaign=${run.replace(/--.*/, '')}&utm_content=body`));
     assert.equal(read('alt.txt'), DRAFTS[lang].altText);
     assert.ok(existsSync(ws.file('runs', run, 'package', 'image.png')));
     assert.ok(!existsSync(ws.file('runs', run, 'package', 'first-comment.txt')));
@@ -61,7 +61,7 @@ test('variante no comentário gera first-comment.txt', async (t) => {
   await approved(ws, 'en', { linkPlacement: 'comment', body: DRAFTS.en.body.replace(': {{LINK}}', '.') });
   assert.equal((await ws.li('package', RUNS.en)).exit, 0);
   const file = (f) => readFileSync(ws.file('runs', RUNS.en, 'package', f), 'utf8');
-  assert.match(file('first-comment.txt'), /^Full article: https:\/\/blog\.example\.com\/.*utm_content=comment$/);
+  assert.ok(file('first-comment.txt').startsWith(`Full article: ${URLS.en}?`) && file('first-comment.txt').endsWith('utm_content=comment'));
   assert.doesNotMatch(file('post.txt'), /https:/);
 });
 
@@ -360,6 +360,13 @@ test('skip tira o artigo do discover, por URL ou por run', async (t) => {
   assert.deepEqual((await ws.li('discover', '--all')).articles[0].versions.map((v) => v.status), ['skipped', 'skipped']);
   assert.equal((await ws.li('skip', 'https://evil.example.net/posts/x')).exit, 3);
   assert.equal((await ws.li('skip')).exit, 1);
+  // dispensado some do status; --undo traz de volta aos dois
+  assert.deepEqual((await ws.li('status')).runs, []);
+  await ws.li('skip', RUNS.pt, '--undo');
+  await ws.li('skip', RUNS.pt, '--undo');
+  assert.equal(ws.ledger().length, 3);
+  assert.equal((await ws.li('status')).runs.length, 1);
+  assert.equal((await ws.li('discover')).articles[0].versions.find((v) => v.lang === 'pt').status, 'pending');
 });
 
 test('texto final publicado alimenta o brief seguinte com o que o autor mudou', async (t) => {

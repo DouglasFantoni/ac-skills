@@ -57,10 +57,19 @@ export const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Casa um termo sem acento/caixa, com fronteira de palavra. Espaco, hifen e ponto se equivalem, e A.c.m.e vale Acme. */
 export const termRe = (term) => {
-  const parts = fold(term).match(/[\p{L}\p{N}]+|[^\p{L}\p{N}\s\-_.]+/gu) ?? [];
-  const body = parts.map((p) => [...p].map(escapeRe).join('[\\-_.]*')).join('[\\s\\-_.]*');
+  const parts = fold(term).match(/[\p{L}\p{N}]+|[^\p{L}\p{N}\s\-_./]+/gu) ?? [];
+  const body = parts.map((p) => [...p].map(escapeRe).join('[\\-_.]*')).join('[\\s\\-_./]*');
   return new RegExp(`(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])`, 'gu');
 };
+
+const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' };
+/** O texto como veio e sem os disfarces comuns: A c m e, Acme(TM), Acm3. */
+export function disguises(text) {
+  const plain = fold(text.replace(/[\u2122\u00AE\u00A9\u2120]/g, ''));
+  const joined = plain.replace(/(?<=(?<!\p{L})\p{L}) (?=\p{L}(?!\p{L}))/gu, '');
+  const unleet = plain.replace(/[\p{L}\p{N}]+/gu, (w) => (/\p{L}/u.test(w) ? w.replace(/[013457]/g, (d) => LEET[d]) : w));
+  return [fold(text), plain, joined, unleet];
+}
 
 export const maskTerm = (term) => `${[...term][0]}***`;
 

@@ -54,7 +54,7 @@ test('falha fechada: não artigo, canonical, rascunho', () => {
   const cases = [
     [HTML.pt.replace(/<script type="application\/ld\+json">.*?<\/script>/s, '').replace('content="article"', 'content="website"'), /não é um artigo/],
     [HTML.pt.replace(/<link rel="canonical"[^>]*>/, ''), /sem link canonical/],
-    [HTML.pt.replace(/(rel="canonical" href=")[^"]*/, '$1https://blog.example.com/pt/posts/outro'), /canonical diferente/],
+    [HTML.pt.replace(`rel="canonical" href="${URLS.pt}"`, `rel="canonical" href="${URLS.pt}-outro"`), /canonical diferente/],
     [HTML.pt.replace('<head>', '<head><meta name="robots" content="noindex"/>'), /rascunho/],
     [HTML.pt.replaceAll('2026-03-10', '2027-03-10'), /rascunho/],
     [HTML.pt.replace('<article', '<div').replace('</article>', '</div>'), /sem <article>/],

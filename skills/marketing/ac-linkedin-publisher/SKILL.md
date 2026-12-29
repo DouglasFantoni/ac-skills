@@ -69,7 +69,7 @@ Campos da config: `references/fluxo.md`.
 
 1. **Achar o artigo.** `discover` lista os que ainda não têm post, com as traduções agrupadas. PT e EN
    são posts separados: escreva cada um no seu idioma, sem traduzir. Artigo antigo que não vai virar post:
-   `skip <url>`, depois de confirmar com o usuário.
+   `skip <url>`, depois de confirmar com o usuário (`--undo` desfaz).
 2. **Extrair.** `extract <url>` grava `source.json` e mostra o nome do run (`<slug>--<idioma>`).
 3. **Preparar.** `brief <run>` gera `brief.md` (fatos permitidos, ideias, modelos de gancho, o que
    falta) e o esqueleto de `draft.json`. Leia os dois e o `source.json`.
@@ -118,8 +118,9 @@ Iguais com e sem `--json`, em todos os comandos.
 - O gate confere presença, não verdade: 40% pode estar no artigo e ser usado no contexto errado. É para
   isso que servem o revisor e a leitura do usuário.
 - Primeira pessoa é barrada por padrão, com exceção para opinião. Escapa quem inventa sem se citar ("um
-  time reduziu…") ou esconde o fato numa forma de opinião. Isca e busca de emprego são listas de frases:
-  variação incomum passa.
+  time reduziu…") ou esconde o fato numa forma de opinião. Isca e busca de emprego são listas de frases.
+- **As listas pegam parte, não tudo**: com frases novas, a segunda revisão mediu 29 de 52 em primeira pessoa,
+  14 de 40 em isca e 7 de 40 em busca de emprego. Foram ampliadas depois, sem nova medição independente.
 - Quantidade vaga ("a maioria", "dobrou") só gera aviso.
 - Duplicata só enxerga post registrado com `published`. Peça a URL quando ele postar.
 - Hash e código de aprovação pegam engano e mudança posterior, não má-fé: um agente com acesso ao disco

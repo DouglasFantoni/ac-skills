@@ -22,7 +22,7 @@ const HELP = `ac-linkedin-publisher: artigo do blog -> pacote de post para o Lin
   config set|add <campo> <valor>  troca ou acrescenta (keywords, allowedHosts, factsFiles, blockedTermsFile...)
   doctor                          confere config, sitemap e arquivos
   discover [--lang pt|en] [--all] artigos do sitemap ainda sem post
-  skip <url|run>                  dispensa um artigo do discover
+  skip <url|run> [--undo]         dispensa um artigo do discover, ou traz de volta
   extract <url>                   baixa o artigo (ou --html <arquivo> --url <url>)
   brief <run> [--force]           brief.md e esqueleto do draft.json
   lint <run>                      todos os gates determinísticos
@@ -117,11 +117,13 @@ const COMMANDS = {
   },
   skip: {
     positional: 'url|run',
-    async run({ positionals: [target], now }) {
+    options: { undo: 'boolean' },
+    async run({ positionals: [target], values, now }) {
       if (!target) throw new LiError('informe a URL ou o run');
       const canonical = URL.canParse(target) ? canonicalKey(assertAllowed(target, loadConfig().allowedHosts).href) : openRun(target).source.canonical;
-      if (!skippedUrls().has(canonical)) appendLedger({ type: 'skipped', at: now.toISOString(), canonical });
-      return ok(`dispensado: ${canonical}`, { canonical });
+      const skipped = !values.undo;
+      if (skippedUrls().has(canonical) !== skipped) appendLedger({ type: skipped ? 'skipped' : 'unskipped', at: now.toISOString(), canonical });
+      return ok(`${skipped ? 'dispensado' : 'de volta ao discover'}: ${canonical}`, { canonical, skipped });
     },
   },
   extract: {
@@ -271,7 +273,8 @@ const COMMANDS = {
     async run({ now }) {
       const config = loadConfig();
       const ledger = readLedger();
-      const runs = listRuns().map((n) => runStatus(openRun(n), ledger, (run) => gates(run, config, now)));
+      const skipped = skippedUrls();
+      const runs = listRuns().map(openRun).filter((run) => !skipped.has(run.source.canonical)).map((r) => runStatus(r, ledger, (run) => gates(run, config, now)));
       return ok(runs.map((r) => `${r.run}\n    ${r.state}${r.next ? `  ->  ${r.next}` : ''}`).join('\n') || 'nenhum run: rode discover', { runs });
     },
   },

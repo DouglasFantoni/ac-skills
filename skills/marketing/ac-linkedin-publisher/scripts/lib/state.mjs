@@ -140,8 +140,15 @@ function ledgerEvents() {
     try { return [JSON.parse(line)]; } catch { throw new LiError(`ledger.jsonl corrompido na linha ${i + 1}`); }
   });
 }
-/** URLs canonicas que o usuario dispensou. */
-export const skippedUrls = () => new Set(ledgerEvents().filter((e) => e.type === 'skipped').map((e) => e.canonical));
+/** URLs canonicas que o usuario dispensou e nao trouxe de volta. */
+export function skippedUrls() {
+  const out = new Set();
+  for (const e of ledgerEvents()) {
+    if (e.type === 'skipped') out.add(e.canonical);
+    else if (e.type === 'unskipped') out.delete(e.canonical);
+  }
+  return out;
+}
 
 /** Um registro por texto preparado, com publicacao e metricas dobradas dentro. Ordem de preparo. */
 export function readLedger() {
