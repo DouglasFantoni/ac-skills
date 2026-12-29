@@ -1,6 +1,6 @@
 // Parser HTML minimo e tolerante (sem dependencias). O HTML e dado: nada aqui e executado.
 const VOID = new Set('area base br col embed hr img input link meta source track wbr'.split(' '));
-const RAW = new Set(['script', 'style', 'textarea', 'title', 'template', 'noscript']);
+const RAW = new Map(['script', 'style', 'textarea', 'title', 'template', 'noscript'].map((tag) => [tag, new RegExp(`</${tag}[\\s>]`, 'gi')]));
 const BLOCK = new Set('address article aside blockquote details div dl fieldset figure footer form h1 h2 h3 h4 h5 h6 header hr main nav ol p pre section table ul'.split(' '));
 // abrir a tag da chave fecha a irma ainda aberta
 const CLOSES = { li: ['li'], dt: ['dt', 'dd'], dd: ['dt', 'dd'], tr: ['tr', 'td', 'th'], td: ['td', 'th'], th: ['td', 'th'], tbody: ['thead', 'tr', 'td', 'th'] };
@@ -67,7 +67,7 @@ export function parseHtml(html) {
     const node = { tag, attrs: parseAttrs(m[3]), children: [] };
     top().children.push(node);
     if (RAW.has(tag)) {
-      const close = new RegExp(`</${tag}[\\s>]`, 'gi');
+      const close = RAW.get(tag);
       close.lastIndex = pos;
       const end = close.exec(html)?.index ?? html.length;
       const raw = html.slice(pos, end);
