@@ -59,7 +59,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           mkdir -p out/acs
-          cp -r cli/dist cli/package.json out/acs/
+          cp -R cli/dist cli/package.json out/acs/
           tar -czf "out/acs-${TAG}.tgz" -C out acs
           (cd out && sha256sum "acs-${TAG}.tgz" > SHA256SUMS)
       - name: Atestado de procedência (só repo público)

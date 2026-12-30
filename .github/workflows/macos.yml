@@ -1,0 +1,18 @@
+# macOS fora do CI de PR: o minuto é caro e o runner às vezes demora a ser alocado.
+name: macOS (semanal)
+
+on:
+  schedule:
+    - cron: "13 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Testes
+    uses: ./.github/workflows/test.yml
+    with:
+      os: '["macos-latest"]'
+      node: '["22","24"]'

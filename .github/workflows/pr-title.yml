@@ -2,7 +2,9 @@ name: Título do PR
 
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened]
+    # Sem synchronize (o título não muda com um push): por isso este check NÃO pode virar obrigatório
+    # sem devolver synchronize, senão o commit novo fica sem o status e o merge trava.
+    types: [opened, edited, reopened]
 
 permissions: {}
 
@@ -16,5 +18,5 @@ jobs:
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}   # via env: nunca interpolar título em script
         run: |
-          printf '%s\n' "$PR_TITLE" | grep -Eq '^(feat|fix|docs|chore|refactor|test|ci|build|perf|revert)(\([a-z0-9._/-]+\))?!?: .{3,}' \
+          grep -Eq '^(feat|fix|docs|chore|refactor|test|ci|build|perf|revert)(\([a-z0-9._/-]+\))?!?: .{3,}' <<<"$PR_TITLE" \
             || { echo "::error::Título do PR fora do padrão. Exemplo: feat(cli): comando doctor"; exit 1; }

@@ -1,8 +1,7 @@
 name: CI
 
+# Sem push na main: o merge já foi validado no PR; o que falta roda no maintenance.yml e no macos.yml.
 on:
-  push:
-    branches: [main]
   pull_request:
   merge_group:
   workflow_dispatch:
@@ -20,131 +19,63 @@ env:
   FORCE_COLOR: "0"
 
 jobs:
-  # 1) Versões das skills (o título do PR é checado em pr-title.yml). Rápido: falha cedo.
-  conventions:
-    name: Convenções
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Skill alterada exige bump de versão
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: sh scripts/check-skill-versions.sh "origin/$BASE_REF"
-
-  # 2) Build, tipos e testes em Linux, Windows e macOS (o instalador roda nos três).
-  test:
-    name: Testes (${{ matrix.os }}, node ${{ matrix.node }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-        node: ["22", "24"]
-    defaults:
-      run:
-        working-directory: cli
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@v6
-        with:
-          package_json_file: cli/package.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ matrix.node }}
-          cache: pnpm
-          cache-dependency-path: cli/pnpm-lock.yaml
-      - name: Git (identidade só para os testes)
-        run: |
-          git config --global user.name "CI"
-          git config --global user.email "ci@example.com"
-          git config --global init.defaultBranch main
-      - run: pnpm install --frozen-lockfile
-      - name: Typecheck
-        run: pnpm typecheck
-      - name: Build
-        run: pnpm build
-      - name: Testes
-        run: pnpm test
-      - name: Validar skills com o binário recém-compilado
-        working-directory: .
-        run: node cli/dist/index.js validate
-      - name: Testes das skills (as que têm tests/)
-        working-directory: .
-        run: node scripts/run-skill-tests.mjs
-
-  # macOS é informativo: fica fora do "CI ok" porque o runner às vezes demora a ser alocado
-  # (estoura o timeout na fila) e isso não deve travar o merge.
-  test-macos:
-    name: Testes (macos-latest, node ${{ matrix.node }}, informativo)
-    runs-on: macos-latest
-    continue-on-error: true
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        node: ["22", "24"]
-    defaults:
-      run:
-        working-directory: cli
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@v6
-        with:
-          package_json_file: cli/package.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version: ${{ matrix.node }}
-          cache: pnpm
-          cache-dependency-path: cli/pnpm-lock.yaml
-      - name: Git (identidade só para os testes)
-        run: |
-          git config --global user.name "CI"
-          git config --global user.email "ci@example.com"
-          git config --global init.defaultBranch main
-      - run: pnpm install --frozen-lockfile
-      - name: Typecheck
-        run: pnpm typecheck
-      - name: Build
-        run: pnpm build
-      - name: Testes
-        run: pnpm test
-      - name: Validar skills com o binário recém-compilado
-        working-directory: .
-        run: node cli/dist/index.js validate
-
-  # 3) Segurança e privacidade: nada pessoal pode entrar (o repo vai ficar público).
-  security:
-    name: Segurança e privacidade
+  # 1) Um job só para os gates rápidos (cada job arredonda os minutos para cima).
+  checks:
+    name: Verificações
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: read   # o gitleaks-action lista os commits do PR
+    outputs:
+      run_tests: ${{ steps.changes.outputs.run_tests }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: cli/package.json
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+          cache: pnpm
+          cache-dependency-path: cli/pnpm-lock.yaml
+      - name: O PR precisa dos testes?
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        # a captura é uma atribuição simples para o erro do script derrubar o step
+        run: |
+          run_tests=true
+          if [ "$EVENT" = pull_request ]; then
+            run_tests=$(node scripts/needs-tests.mjs "origin/$BASE_REF")
+          fi
+          echo "run_tests=$run_tests" >> "$GITHUB_OUTPUT"
+      - run: pnpm install --frozen-lockfile
+        working-directory: cli
+      - name: Build
+        run: pnpm build
+        working-directory: cli
+      - name: Validar skills com o binário recém-compilado
+        run: node cli/dist/index.js validate
+
+      # Os gates abaixo rodam mesmo que um anterior falhe, para o PR ver tudo de uma vez.
+      - name: Skill alterada exige bump de versão
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: sh scripts/check-skill-versions.sh "origin/$BASE_REF"
       - name: scan.sh (padrões sensíveis; não imprime o conteúdo achado)
+        if: ${{ !cancelled() }}
         run: sh scripts/scan.sh --all
       - name: Auditoria de dados pessoais (scrub audit, só FAIL bloqueia)
+        if: ${{ !cancelled() }}
         run: node skills/dev/ac-personal-data-remover/scripts/scrub.mjs audit .
-      - name: gitleaks (commits do push/PR; o histórico inteiro roda no maintenance.yml)
-        if: github.event_name != 'merge_group'   # a action não suporta merge_group
+      - name: gitleaks (commits do PR; o histórico inteiro roda no maintenance.yml)
+        if: ${{ !cancelled() && github.event_name != 'merge_group' }}   # a action não suporta merge_group
         uses: gitleaks/gitleaks-action@v3
         env:
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"   # o SARIF traz caminhos e e-mails de autor
@@ -152,58 +83,45 @@ jobs:
           GITLEAKS_CONFIG: .gitleaks.toml
           GITLEAKS_ENABLE_COMMENTS: "false"
       - name: Cópias do tm-buy.js idênticas
+        if: ${{ !cancelled() }}
         run: cmp skills/leisure/ac-ticket-buyer/scripts/tm-buy.js skills/leisure/ac-ticket-buyer/extension/tm-buy.js
-
-  # 4) Dependências (lockfile sem desvio, auditoria de vulnerabilidades).
-  dependencies:
-    name: Dependências
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: cli
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@v6
-        with:
-          package_json_file: cli/package.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: cli/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - name: Auditoria (high ou pior; em PR só avisa, para advisory novo não travar PR alheio)
-        continue-on-error: ${{ github.event_name == 'pull_request' }}
-        run: pnpm audit --audit-level high
-
-  # 5) Linters de workflow e de shell (os scripts rodam em máquinas de terceiros).
-  lint:
-    name: Lint de workflows e shell
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
       - name: actionlint
+        if: ${{ !cancelled() }}
         uses: raven-actions/actionlint@v2
       - name: shellcheck dos scripts
+        if: ${{ !cancelled() }}
         run: shellcheck -s sh scripts/*.sh .githooks/pre-commit
+      - name: Auditoria de dependências (só avisa; bloqueia no maintenance.yml)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        working-directory: cli
+        run: pnpm audit --audit-level high
+
+  # 2) Testes em Linux e Windows, só quando o PR mexe em algo que eles cobrem.
+  test:
+    name: Testes
+    needs: checks
+    if: needs.checks.outputs.run_tests == 'true'
+    uses: ./.github/workflows/test.yml
+    with:
+      os: '["ubuntu-latest","windows-latest"]'
+      node: '["22"]'
 
   # Check único para a regra de branch protection (não precisa listar a matriz inteira).
   ci-ok:
     name: CI ok
     if: always()
-    needs: [conventions, test, security, dependencies, lint]
+    needs: [checks, test]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: Todos os jobs passaram?
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          CHECKS: ${{ needs.checks.result }}
+          RUN_TESTS: ${{ needs.checks.outputs.run_tests }}
+          TESTS: ${{ needs.test.result }}
+        # testes pulados só valem quando a detecção disse "false"
         run: |
-          echo "resultados: $RESULTS"
-          case " $RESULTS " in *" failure "*|*" cancelled "*) exit 1;; esac
+          echo "checks=$CHECKS run_tests=$RUN_TESTS tests=$TESTS"
+          [ "$CHECKS" = success ] || exit 1
+          case "$RUN_TESTS:$TESTS" in true:success|false:skipped) ;; *) exit 1;; esac

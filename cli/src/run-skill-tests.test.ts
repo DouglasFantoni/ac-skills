@@ -16,12 +16,13 @@ const addTest = (body: string) => {
   writeFileSync(join(dir, 'x.test.mjs'), `import { test } from 'node:test';\ntest('x', () => { ${body} });\n`);
 };
 
-it('falha quando não há nenhum teste de skill', () => {
+// cada run() abre processos do node (e o node --test abre outro); no Windows passa do padrão do vitest
+it('falha quando não há nenhum teste de skill', { timeout: 30_000 }, () => {
   expect(run()).toBe(1);
   mkdirSync(join(root, 'skills', 'dev', 'ac-x'), { recursive: true });
   expect(run()).toBe(1);
 });
-it('devolve o resultado dos testes encontrados', () => {
+it('devolve o resultado dos testes encontrados', { timeout: 30_000 }, () => {
   addTest('');
   expect(run()).toBe(0);
   addTest("throw new Error('quebrou')");

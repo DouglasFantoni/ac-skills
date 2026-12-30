@@ -26,17 +26,34 @@ jobs:
           node-version: 22
           cache: pnpm
           cache-dependency-path: cli/pnpm-lock.yaml
-      - working-directory: cli
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm audit --audit-level low
-          pnpm outdated | tee -a "$GITHUB_STEP_SUMMARY" || true   # informativo
-      - name: Varredura completa (scan e audit)
-        run: |
-          sh scripts/scan.sh --all
-          node skills/dev/ac-personal-data-remover/scripts/scrub.mjs audit .
-      - uses: gitleaks/gitleaks-action@v3
+      - name: Instalar dependências
+        working-directory: cli
+        run: pnpm install --frozen-lockfile
+      # Bloqueante: substitui o bloqueio que havia no push da main (no PR o audit só avisa).
+      - name: Auditoria de dependências
+        working-directory: cli
+        run: pnpm audit --audit-level low
+      - name: Dependências desatualizadas (informativo)
+        if: ${{ !cancelled() }}
+        working-directory: cli
+        run: pnpm outdated | tee -a "$GITHUB_STEP_SUMMARY" || true
+      - name: scan.sh (varredura completa)
+        if: ${{ !cancelled() }}
+        run: sh scripts/scan.sh --all
+      - name: scrub audit
+        if: ${{ !cancelled() }}
+        run: node skills/dev/ac-personal-data-remover/scripts/scrub.mjs audit .
+      - name: gitleaks (histórico)
+        if: ${{ !cancelled() }}
+        uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_CONFIG: .gitleaks.toml
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+
+  tests:
+    name: Testes
+    uses: ./.github/workflows/test.yml
+    with:
+      os: '["ubuntu-latest","windows-latest"]'
+      node: '["22","24"]'

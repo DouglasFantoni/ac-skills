@@ -1,0 +1,65 @@
+# Testes do CLI e das skills, numa matriz de SO x Node. Chamado por ci.yml, maintenance.yml e macos.yml.
+name: Testes (reutilizável)
+
+on:
+  workflow_call:
+    inputs:
+      os:
+        description: Lista JSON de runners, ex. '["ubuntu-latest","windows-latest"]'
+        type: string
+        required: true
+      node:
+        description: Lista JSON de versões do Node, ex. '["22","24"]'
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  CI: "1"
+  FORCE_COLOR: "0"
+
+jobs:
+  test:
+    name: ${{ matrix.os }}, node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.os) }}
+        node: ${{ fromJSON(inputs.node) }}
+    defaults:
+      run:
+        working-directory: cli
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: cli/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+          cache-dependency-path: cli/pnpm-lock.yaml
+      - name: Git (identidade só para os testes)
+        run: |
+          git config --global user.name "CI"
+          git config --global user.email "ci@example.com"
+          git config --global init.defaultBranch main
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Build
+        run: pnpm build
+      - name: Testes
+        run: pnpm test
+      - name: Validar skills com o binário recém-compilado
+        working-directory: .
+        run: node cli/dist/index.js validate
+      - name: Testes das skills (as que têm tests/)
+        working-directory: .
+        run: node scripts/run-skill-tests.mjs
