@@ -1,5 +1,5 @@
 #!/bin/sh
-# Todos os gates do CI, localmente. Uso: sh scripts/check.sh   (da raiz do repo)
+# Gates do CI, localmente (aqui o pnpm audit high bloqueia; no PR so avisa). Uso: sh scripts/check.sh   (da raiz do repo)
 # Requer Node 22+ e pnpm (ou npm). Nao instala nada globalmente.
 set -eu
 TOP=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "rode dentro do clone git do repo" >&2; exit 2; }

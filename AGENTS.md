@@ -32,3 +32,4 @@ Prefixo `ac-` em todas as skills, nome único no repo, todo `SKILL.md` com o avi
 ## Antes de abrir PR
 
 Rode `sh scripts/check.sh`. Skill alterada exige bump de `version`. Título do PR em Conventional Commits. Detalhes em `docs/ci.md`.
+No PR os testes rodam em Linux e Windows com Node 22; macOS e Node 24 só no semanal (`macos.yml` e `maintenance.yml`).

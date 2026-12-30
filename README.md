@@ -1,6 +1,6 @@
 # ac-skills
 
-[![CI](https://github.com/DouglasFantoni/ac-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/DouglasFantoni/ac-skills/actions/workflows/ci.yml)
+[![Manutenção semanal](https://github.com/DouglasFantoni/ac-skills/actions/workflows/maintenance.yml/badge.svg)](https://github.com/DouglasFantoni/ac-skills/actions/workflows/maintenance.yml)
 [![CodeQL](https://github.com/DouglasFantoni/ac-skills/actions/workflows/codeql.yml/badge.svg)](https://github.com/DouglasFantoni/ac-skills/actions/workflows/codeql.yml)
 [![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue.svg)](LICENSE)
 
