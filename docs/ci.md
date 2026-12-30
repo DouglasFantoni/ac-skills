@@ -57,7 +57,7 @@ O GitHub só aceita a execução manual de um workflow que já exista na branch 
 - `permissions: contents: read` por padrão; escrita só no job de release (e `security-events: write` no CodeQL).
 - `persist-credentials: false` em todo checkout.
 - Nunca `pull_request_target`; título de PR passa por `env:`, nunca interpolado em script.
-- Actions por tag major; o Dependabot mantém atualizadas. Para endurecer mais, fixe por SHA.
+- Actions de terceiros fixadas por SHA (versão em comentário); as do GitHub por tag major. O Dependabot mantém as duas atualizadas.
 
 ## Branch protection (configurar no GitHub; não dá para versionar)
 

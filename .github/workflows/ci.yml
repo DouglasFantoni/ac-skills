@@ -34,7 +34,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: pnpm/action-setup@v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: cli/package.json
       - uses: actions/setup-node@v7
@@ -76,7 +76,7 @@ jobs:
         run: node skills/dev/ac-personal-data-remover/scripts/scrub.mjs audit .
       - name: gitleaks (commits do PR; o histórico inteiro roda no maintenance.yml)
         if: ${{ !cancelled() && github.event_name != 'merge_group' }}   # a action não suporta merge_group
-        uses: gitleaks/gitleaks-action@v3
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"   # o SARIF traz caminhos e e-mails de autor
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -87,7 +87,7 @@ jobs:
         run: cmp skills/leisure/ac-ticket-buyer/scripts/tm-buy.js skills/leisure/ac-ticket-buyer/extension/tm-buy.js
       - name: actionlint
         if: ${{ !cancelled() }}
-        uses: raven-actions/actionlint@v2
+        uses: raven-actions/actionlint@b2c081142d48083ced1b35912160cab58b91b816 # v2.3.0
       - name: shellcheck dos scripts
         if: ${{ !cancelled() }}
         run: shellcheck -s sh scripts/*.sh .githooks/pre-commit
