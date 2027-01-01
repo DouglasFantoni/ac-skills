@@ -3,7 +3,7 @@ name: ac-3d-model-finder
 description: Find 3D-printable models for something the user needs and bring back the 10 best, ranked by popularity (downloads, likes, ratings, makes), searched by a sub-agent on Printables, MakerWorld, Thingiverse, Thangs and Cults3D. Use whenever the user asks for a model, an STL/3MF, or something to print for a purpose ("um modelo de porta papel toalha", "procura um suporte de headset", "is there a model for X?", "acha um organizador para imprimir"), even without saying "search". Not for slicing or printing a file the user already has (that is ac-anycubic-print), and not for designing a model from scratch.
 metadata:
   category: home
-  version: 0.1.2
+  version: 0.2.0
 ---
 
 > **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/home/ac-3d-model-finder/`). Nunca edite a cópia instalada no agente: altere no repo, commite e rode `acs update`.
@@ -40,6 +40,8 @@ Put all of this in its prompt:
 - If fewer than 10 good models exist, return the ones found and say so. Don't pad the list.
 
 ## 3. Show the result
+
+If the user wants to sell the prints, the license comes first: mark which models allow selling and how a commercial license is bought. A store listing for a license may be from another seller than the model's author: tell the user to confirm it covers that model before paying.
 
 If a site showed a bot check, say so and offer: the user can complete the check themselves in the browser pane, and then that site is searched again. Don't wait for it to show the list.
 

@@ -3,7 +3,7 @@ name: ac-anycubic-print
 description: Prepare and check 3D prints for the Anycubic Kobra X on Windows with Slicer Next and the Anycubic Slicer MCP (anycubic-slicer) - slice STL/3MF/OBJ/STEP behind safety checks, several parts on one plate, preview, what was prepared before, help with settings, materials, multicolour, failed prints, error codes and maintenance, and fix the MCP when it loses the selected printer. Use whenever the user wants to print, slice or check a 3D model, mentions Anycubic, Kobra X, Slicer Next, filament or slicer_status, or says "imprimir em 3D", "fatiar", "impressora 3D", "filamento", "bico entupiu", "a peça não gruda", "código de erro da impressora", "imprimir igual à última vez", "repete a última impressão", "imprime de novo aquela peça" or "quanto filamento sobrou", even without naming the MCP. Not for paper printers.
 metadata:
   category: home
-  version: 0.2.0
+  version: 0.3.0
 ---
 
 > **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/home/ac-anycubic-print/`). Nunca edite a cópia instalada no agente: altere no repo, commite e rode `acs update`.
@@ -64,6 +64,25 @@ Then:
 2. Report every part and its size, time (say it is normal speed mode), grams, filament preset, temperatures, supports, brim, plate type and nozzle size (`nozzle_mm`; must match the fitted nozzle), accepted gates, and everything under `notes`.
 3. Only after `--open`, check the plate in the slicer (a screenshot is enough): the tool reports success even when nothing loaded or an object is there twice. Tell the user; don't delete objects for them. If nothing loaded, use **Preparar** > add object.
 4. Give the user the remaining clicks. If you didn't open it: start a new project in Slicer Next (save any open work first) and import the files in `import_in_window`, each as often as listed times `copies` (the originals are not rotated). Then: remove extra objects, check that printer and filament are right and **Tipo de mesa** (plate type) matches the sheet, **Fatiar 1 placa** (the window re-slices with its own settings), check there that the bed is at most 100 °C and the nozzle at most 300 °C, check preview, bed clear and filament loaded, **Impressão remota**. If `--set` was used, also list the values to enter in the window, with the Portuguese names from `references/kobra-x/before-slicing.md`.
+
+## Parts that must fit
+
+When something has to fit (lid, peg, slot, something the user puts inside), print a small test piece with only the critical section first. Slice it and say its time and grams, then print the whole part after the user says it fits.
+
+## Changing a model before printing
+
+- Repeated patterns (honeycomb dividers): one cell size on every wall, with as many columns as each width takes. A different column count for a similar width looks like a mistake.
+- Where cells on the two faces of a wall don't line up, use a shallow blind relief (about 0.6 mm) instead of through holes.
+- Honeycomb saves filament but prints longer. Slice both and give grams and time before the user chooses.
+- After each change, show the new picture or 3D view.
+
+## Review a long print
+
+Before a print of several hours, or one with several parts, have a sub-agent (if there is one) review it read-only: meshes are single watertight bodies, the `.gcode.3mf` matches the current files, thin walls, clearances, bridges, everything inside the bed, brim where it can warp and where a brim landed (inside lettering or pockets). Tell the user the blockers and risks before asking to print.
+
+## Watch a complex print
+
+When the plate has more than one part or the print is long or risky, offer to check it through the camera for a while (for example a photo every 5 minutes during the first hour). Watch only after a yes, with the limits in "Camera photo" in `references/kobra-x/printer-facts.md`. Report what the photo shows and what it can't; never pause or stop without a yes.
 
 ## Print the same again
 

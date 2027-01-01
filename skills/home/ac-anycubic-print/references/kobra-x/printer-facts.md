@@ -19,8 +19,11 @@ The user can copy the sliced `.gcode` to a USB drive and start it from the print
 
 - `printer_camera_snapshot` works over LAN. It needs ffmpeg: `winget install --id Gyan.FFmpeg.Essentials -e`, only with the user's yes, then restart the app so it finds it.
 - Close the slicer's camera view first (one viewer at a time). The tool turns the camera light on for the photo and back off.
-- **The photos came out mostly dark; the cause is not known**, so don't rely on one to decide that the bed is empty or a print is fine: ask the user to look.
-- Take a photo only when asked; don't use it to watch a print.
+- **Dark or black photos:** check that the lens cover is off. At night with the room unlit the photos were black; in daylight they were clear. Ask for the light to be on, and stop watching while photos are dark.
+- The camera is fixed. The bed moves while printing, so several photos a few seconds apart show more of the parts. Back corners, low parts behind tall ones and the top stay hidden: say so, and ask for a phone photo if needed.
+- A photo never proves that the bed is empty before a print: ask the user.
+- Take photos only when asked, or after the user accepts the offer to watch a print (SKILL.md).
+- MCP already running when ffmpeg was installed: set `ANYCUBIC_MCP_FFMPEG` to the full path of `ffmpeg.exe`, or restart the app.
 
 ## Timelapse
 
