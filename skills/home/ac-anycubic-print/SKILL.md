@@ -3,7 +3,7 @@ name: ac-anycubic-print
 description: Prepare and check 3D prints for the Anycubic Kobra X on Windows with Slicer Next and the Anycubic Slicer MCP (anycubic-slicer) - slice STL/3MF/OBJ/STEP behind safety checks, several parts on one plate, preview, what was prepared before, help with settings, materials, multicolour, failed prints, error codes and maintenance, and fix the MCP when it loses the selected printer. Use whenever the user wants to print, slice or check a 3D model, mentions Anycubic, Kobra X, Slicer Next, filament or slicer_status, or says "imprimir em 3D", "fatiar", "impressora 3D", "filamento", "bico entupiu", "a peça não gruda", "código de erro da impressora", "imprimir igual à última vez", "repete a última impressão", "imprime de novo aquela peça" or "quanto filamento sobrou", even without naming the MCP. Not for paper printers.
 metadata:
   category: home
-  version: 0.3.0
+  version: 0.3.1
 ---
 
 > **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/home/ac-anycubic-print/`). Nunca edite a cópia instalada no agente: altere no repo, commite e rode `acs update`.

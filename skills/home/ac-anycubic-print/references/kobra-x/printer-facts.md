@@ -15,6 +15,11 @@ The user can copy the sliced `.gcode` to a USB drive and start it from the print
 - Cannot connect, codes 11101 / 11402: test with a phone hotspot first. Settings > Network > Region = Global. Prefer 2.4 GHz (the FAQ also lists 5 GHz, the network page only 2.4). A Wi-Fi password with spaces or symbols, or an open network, can fail.
 - https://wiki.anycubic.com/en/fdm-3d-printer/anycubic-kobra-x/device-cannot-connect-to-the-network
 
+## Last job when idle
+
+- `printer_status` takes `last_job`, and usually "idle (last print finished)", from the `last_project` field the printer itself reports. It can be stale: on firmware 2.0.3.0, after a print sent with `send_print`, it still showed an older clip **[test, seen once]**. The cause is not known; LAN sends not being recorded is a guess.
+- Don't take it as proof that the latest print ran or finished. Compare the file name and layer count with what was sent; if they differ, say so, look with the camera or ask the user.
+
 ## Camera photo
 
 - `printer_camera_snapshot` works over LAN. It needs ffmpeg: `winget install --id Gyan.FFmpeg.Essentials -e`, only with the user's yes, then restart the app so it finds it.
