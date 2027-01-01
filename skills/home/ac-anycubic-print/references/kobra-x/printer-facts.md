@@ -18,9 +18,12 @@ The user can copy the sliced `.gcode` to a USB drive and start it from the print
 ## Camera photo
 
 - `printer_camera_snapshot` works over LAN. It needs ffmpeg: `winget install --id Gyan.FFmpeg.Essentials -e`, only with the user's yes, then restart the app so it finds it.
-- Close the slicer's camera view first (one viewer at a time). The tool turns the camera light on for the photo and back off.
-- **The photos came out mostly dark; the cause is not known**, so don't rely on one to decide that the bed is empty or a print is fine: ask the user to look.
-- Take a photo only when asked; don't use it to watch a print.
+- Close the slicer's camera view first (one viewer at a time). According to the MCP code, opening the stream turns the camera light on, and the tool turns it off again if it was off before. Don't count on that light: at night in an unlit room the photos were black, in daylight they were clear; the cause is not known.
+- **Dark or black photos:** ask the user to turn the room light on and check that the lens is clean and uncovered. Stop watching while photos are dark.
+- The camera is fixed. The bed moves while printing, so several photos a few seconds apart show more of the parts. Back corners, low parts behind tall ones and the top stay hidden: say so, and ask for a phone photo if needed.
+- A photo never proves that the bed is empty before a print: ask the user.
+- Take photos only when asked, or after the user accepts the offer to watch a print (SKILL.md).
+- ffmpeg installed but not found: restart the app. Without restarting, set `$env:ANYCUBIC_MCP_FFMPEG` to the full path of `ffmpeg.exe` and, in the same PowerShell command, run `anycubic.py tool printer_camera_snapshot`.
 
 ## Timelapse
 
