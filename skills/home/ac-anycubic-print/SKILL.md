@@ -69,7 +69,9 @@ Then:
 
 When something has to fit (lid, peg, slot, something the user puts inside), print a small test piece with only the critical section first. Slice it and say its time and grams, then print the whole part after the user says it fits.
 
-## Changing a model before printing
+## Creating or changing a model
+
+Suggest a pattern that fits the part, not honeycomb by default: pick it from `references/kobra-x/patterns.md`.
 
 - Repeated patterns (honeycomb dividers): one cell size on every wall, with as many columns as each width takes. A different column count for a similar width looks like a mistake.
 - Where cells on the two faces of a wall don't line up, use a shallow blind relief (about 0.6 mm) instead of through holes.

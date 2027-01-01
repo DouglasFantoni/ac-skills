@@ -5,6 +5,7 @@ Read only the file that matches. An ordinary PLA print with the stock preset usu
 | Situation | File |
 |---|---|
 | Choosing quality, strength, supports or brim; PLA variants; which `--set` key; Portuguese names of settings | `before-slicing.md` |
+| Creating or changing a part: which pattern to suggest (honeycomb, ribs, fluting, voronoi, knurling, fuzzy skin, infill) | `patterns.md` |
 | Filament is not PLA (PETG, TPU, ABS/ASA, PVA, carbon-filled), or needs drying | `other-materials.md` |
 | Two or more colours or materials, purge waste, colour bleed, filament backup | `multicolor.md` |
 | Print came out bad or stopped, and there is no code on the screen | `print-failed.md` |
