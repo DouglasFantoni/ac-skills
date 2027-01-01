@@ -18,7 +18,7 @@ If the thing could be mounted on a wall or under something (desk, shelf, cabinet
 
 Skip the question if the user already said it, or if the object has no mounting choice (a figurine, a phone case).
 
-This user tends to prefer 3M tape over screws. Don't assume it decides the style, but say for each model whether it has a flat face for tape.
+Many people mount with double-sided tape instead of screws. Don't let that decide the style, but say for each model whether it has a flat face for tape.
 
 ## 2. Search with a sub-agent
 
@@ -26,18 +26,20 @@ Start one sub-agent per object, so the search pages stay out of the main convers
 
 Put all of this in its prompt:
 
-- The object, what it has to hold (size, weight) and the preferred style.
-- Sources: Printables, MakerWorld, Thingiverse, Thangs, Cults3D.
-- Rank by popularity: downloads, likes or stars, rating with number of votes, user makes. These are different measures on different sites, so show which one each number is and don't add them up. Between similar numbers, prefer real user photos, no supports, no extra hardware.
+- The object, what it has to hold (size, weight), the preferred style, and, if the user said them, the loaded material and any model they already have (to mark, not repeat). The sub-agent can't ask the user, so leave out what you don't know.
+- Sources: Printables, MakerWorld, Thingiverse, Thangs, Cults3D. The same model is often posted on several of them: list it once, with the original author's page, and say so when the original can't be told.
+- Rank by popularity: downloads, likes or stars, rating with number of votes, user makes. These are different measures on different sites, so show which one each number is and don't add them up. Between similar numbers, prefer no supports and no extra hardware. Models with no number at all go after the ranked ones, ordered by fit and marked as unranked.
 - **10 models:** 8 in the preferred style and **2 with a different layout** (another mounting style, or a clearly different design if there is no mounting), so the user can change direction without a new search. Mark those 2 as alternatives. With no preference, mix the styles and still include 2 unusual designs.
-- Printer limits: Anycubic Kobra X, 260 x 260 x 260 mm, 0.4 mm nozzle. Ask the user or check the printer for the loaded material; don't assume it. Flag authors who ask for a tougher material than that.
-- For each model: name, author, direct link, mounting style, flat face for tape, fits the printer (dimensions if stated), supports, extra hardware, print time and grams if stated, popularity numbers, license, one line on why.
-- Never invent a value: write "not stated". Mark each number as read on the model page or taken from a search snippet or third-party mirror.
+- Printer limits, unless the user named another printer: Anycubic Kobra X, 260 x 260 x 260 mm, 0.4 mm nozzle. Report the material each author asks for and flag anything tougher than PLA or PETG.
+- For each model: name, author, direct link, free or price, mounting style, flat face for tape (only if the author says or shows it), fits the printer (dimensions if stated), supports, extra hardware, print time and grams if stated, popularity numbers, license, one line on why.
+- Never invent a value: write "not stated". Mark each number as read on the model page or taken from a search snippet or third-party mirror. Links too: only a URL that came back in a search result or an opened page, never one built from the model's name.
 - Read-only: no downloads, logins or accounts. Many of these sites refuse automated page reads (403). When one does, don't work around the block; use search snippets and pages that do open, and name the sites that refused.
 - If fewer than 10 good models exist, return the ones found and say so. Don't pad the list.
 
 ## 3. Show the result
 
-Answer in the user's language with one table of the 10, preferred style first, then the 2 alternatives: link, mounting, what it needs, popularity. Say once which data was not verified. Recommend one to print first and why.
+Answer in the user's language with one numbered table of the 10, preferred style first, then the 2 alternatives: link, mounting, what it needs, popularity. Say once which data was not verified. Recommend one to print first and why.
 
-Then ask the user to download the chosen STL or 3MF and send its path. Slicing, checking and printing it is the job of `ac-anycubic-print`; nothing is sent to the printer from this skill.
+If the user likes one of the alternatives better, run the search again with that layout as the preferred style.
+
+Otherwise ask the user to download the chosen STL or 3MF and send its path. Slicing, checking and printing it is the job of `ac-anycubic-print`; nothing is sent to the printer from this skill.
