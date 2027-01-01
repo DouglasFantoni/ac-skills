@@ -67,24 +67,23 @@ Then:
 
 ## Parts that must fit
 
-When something has to fit (lid, peg, slot, something the user puts inside), print a small test piece with only the critical section first. Slice it and say its time and grams, then print the whole part after the user says it fits.
+When something has to fit (lid, peg, slot, something the user puts inside), suggest a small test piece with only the critical section first. Slice it and give its time and grams. After the user says it fits, prepare the whole part; each of the two prints needs its own yes.
 
 ## Creating or changing a model
 
 Suggest a pattern that fits the part, not honeycomb by default: pick it from `references/kobra-x/patterns.md`.
 
 - Repeated patterns (honeycomb dividers): one cell size on every wall, with as many columns as each width takes. A different column count for a similar width looks like a mistake.
-- Where cells on the two faces of a wall don't line up, use a shallow blind relief (about 0.6 mm) instead of through holes.
-- Honeycomb saves filament but prints longer. Slice both and give grams and time before the user chooses.
+- Where cells on the two faces of a wall don't line up, use a shallow blind relief instead of through holes, and keep at least 0.9 mm solid between the faces (0.6 mm deep on both sides needs a wall of about 2.1 mm).
 - After each change, show the new picture or 3D view.
 
 ## Review a long print
 
-Before a print of several hours, or one with several parts, have a sub-agent (if there is one) review it read-only: meshes are single watertight bodies, the `.gcode.3mf` matches the current files, thin walls, clearances, bridges, everything inside the bed, brim where it can warp and where a brim landed (inside lettering or pockets). Tell the user the blockers and risks before asking to print.
+Before a print of several hours, have a sub-agent (if there is one) review it read-only: meshes are single watertight bodies, the `.gcode.3mf` matches the current files, thin walls, clearances, bridges, everything inside the bed, brim where it can warp and where a brim landed (inside lettering or pockets). Tell the user the blockers and risks before asking to print.
 
 ## Watch a complex print
 
-When the plate has more than one part or the print is long or risky, offer to check it through the camera for a while (for example a photo every 5 minutes during the first hour). Watch only after a yes, with the limits in "Camera photo" in `references/kobra-x/printer-facts.md`. Report what the photo shows and what it can't; never pause or stop without a yes.
+When the plate has more than one part or the print is long or risky, offer to check it through the camera for a while (for example a photo every 5 minutes during the first hour). It needs LAN mode: if the printer is in cloud mode, suggest the phone app instead, and don't propose switching modes during a print. Watch only after a yes, with the limits in "Camera photo" in `references/kobra-x/printer-facts.md`. Report what the photo shows and what it can't; never pause or stop without a yes.
 
 ## Print the same again
 
