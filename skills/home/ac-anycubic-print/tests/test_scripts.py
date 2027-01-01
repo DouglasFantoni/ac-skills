@@ -101,6 +101,8 @@ class GatesTest(Temp):
         self.assertTrue(self.parts_missing(["a.stl"], ["a.stl"], 2, staged=False))
         self.assertEqual(self.parts_missing(["x", "y"], ["a.step"], 1, staged=False), [])
         self.assertEqual(self.parts_missing([], ["a.3mf"], 1, staged=False), [])
+        self.assertTrue(self.parts_missing(["x"], ["a.3mf"], 2, staged=False))
+        self.assertEqual(self.parts_missing(["x", "y"], ["a.3mf"], 2, staged=False), [])
 
     def test_parts_over_two_plates_and_extra_plates(self):
         f = gates.Findings()
@@ -234,6 +236,27 @@ class ArgumentTest(unittest.TestCase):
         with self.assertRaises(anycubic.Stop):
             typed(from_file={"foo": 1})
 
+    def test_tool_temperature_limits(self):
+        obj = {"anyOf": [{"type": "object"}, {"type": "null"}]}
+        schema = {"properties": {"overrides": obj, "variants": {"type": "array", "items": {"type": "object"}},
+                                 "kind": {"type": "string"}, "values": {"type": "array", "items": {"type": "number"}}}}
+
+        def typed(name, from_file, pairs=()):
+            return anycubic.type_args(name, schema, list(pairs), from_file)
+
+        for bad in ({"overrides": {"hot_plate_temp": 101}}, {"overrides": {"nozzle_temperature": ["220", "301"]}},
+                    {"overrides": {"textured_plate_temp_initial_layer": "60,120"}},
+                    {"overrides": {"nozzle_temperature": "nan"}}, {"overrides": '{"hot_plate_temp": 120}'},
+                    {"variants": [{"label": "a", "overrides": {"hot_plate_temp": "110"}}]}):
+            with self.subTest(bad=bad), self.assertRaises(anycubic.Stop):
+                typed("slice_model", bad)
+        typed("slice_model", {"overrides": {"nozzle_temperature": 300, "hot_plate_temp": "100",
+                                            "nozzle_temperature_range_high": 350}})
+        tower = [("kind", "temperature_tower"), ("values", "200")]
+        typed("make_calibration_print", {}, tower)
+        with self.assertRaises(anycubic.Stop):
+            typed("make_calibration_print", {}, [*tower, ("values", "320")])
+
     def test_powershell_quoting_and_prep_command(self):
         self.assertEqual(anycubic.ps_quote("it's"), "'it''s'")
         self.assertEqual(anycubic.ps_quote("a\u2019b"), "'a\u2019\u2019b'")
@@ -308,6 +331,23 @@ class UsedTest(Temp):
         self.run_used(inv, "none", spool="a", again=True)
         self.assertEqual(left(), 76)
         self.assertEqual(len(printlog.find(self.dir / "log.jsonl", "none")[0]["used"]), 2)
+
+    def test_used_partial_failure_is_not_repeated(self):
+        class Broken(FakeInventory):
+            def update(self, spool_id, use_g):
+                if spool_id == "b":
+                    raise OSError("disk")
+                return super().update(spool_id, use_g)
+
+        printlog.append(self.dir / "log.jsonl", {"id": "two", "grams": 20, "used": [],
+                                                 "filaments": [{"slot": 1}, {"slot": 2}],
+                                                 "spools": [{"id": "a", "slots": [1], "grams": 10},
+                                                            {"id": "b", "slots": [2], "grams": 10}]})
+        inv = Broken(a=100, b=100)
+        for _ in range(2):
+            with self.assertRaises(anycubic.Stop):
+                self.run_used(inv, "two")
+        self.assertEqual(inv.spools["a"]["remaining_g"], 90)
 
 
 if __name__ == "__main__":

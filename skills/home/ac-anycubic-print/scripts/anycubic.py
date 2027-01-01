@@ -16,6 +16,7 @@ Never starts, pauses or stops a print.
 import argparse
 import asyncio
 import base64
+import contextlib
 import glob
 import hashlib
 import json
@@ -231,6 +232,11 @@ def type_args(name, input_schema, pairs, from_file):
     if twice:
         raise Stop(f"{', '.join(twice)}: given both as key=value and in --args-file")
     args = dict(from_file)
+    for key, value in from_file.items():
+        kinds = _kinds(known[key])[0]
+        # the server parses JSON held in a string, which would hide it from the temperature check
+        if isinstance(value, str) and kinds & {"object", "array"} and "string" not in kinds:
+            raise Stop(f"{key}: write it as JSON {' or '.join(sorted(kinds))} in --args-file, not as a string")
     for key, values in given.items():
         kinds, items = _kinds(known[key])
         item_kinds = _kinds(items)[0] if items else {"string"}
@@ -244,6 +250,12 @@ def type_args(name, input_schema, pairs, from_file):
             args[key] = _scalar(key, kinds, values[0])
     if name in ACTING:
         args[ACTING[name][0]] = False
+    hot = gates.hot_settings(args)
+    if name == "make_calibration_print" and args.get("kind") == "temperature_tower":
+        hot += [f"{t:g} C: the nozzle goes to at most {gates.MAX_NOZZLE} C"
+                for t in args.get("values") or [] if t > gates.MAX_NOZZLE]
+    if hot:
+        raise Stop("BLOCKED temperature-limit: " + "; ".join(hot))
     return args
 
 
@@ -417,6 +429,9 @@ def used(ns, path, inventory):
         try:
             spool = inventory.update(target["id"], use_g=target["grams"])
         except (OSError, KeyError, ValueError) as exc:
+            if done:  # logged, so that running it again doesn't subtract these a second time
+                with contextlib.suppress(OSError, KeyError):
+                    printlog.update(path, ns.id, used=[*entry.get("used", []), {"time": now(), "spools": done}])
             raise Stop(f"Subtracting from {target['id']} failed: {exc}. Already subtracted, don't repeat: "
                        f"{done or 'nothing'}")
         done.append(target)
@@ -493,11 +508,14 @@ async def prep(session, ns, server):
             staged.mkdir()
             inputs = []
             for n, (model, angles) in enumerate(zip(models, rotations), 1):
-                mesh = server._model_mesh(str(model))
-                if angles:
-                    mesh = mesh.transformed(rotation(*(angles.get(a, 0) for a in "xyz")))
-                # the number identifies the part in the sliced file
-                inputs.append(mesh.on_bed().save_stl(staged / f"{n}_{model.stem[:60]}.stl"))
+                try:
+                    mesh = server._model_mesh(str(model))
+                    if angles:
+                        mesh = mesh.transformed(rotation(*(angles.get(a, 0) for a in "xyz")))
+                    # the number identifies the part in the sliced file
+                    inputs.append(mesh.on_bed().save_stl(staged / f"{n}_{model.stem[:60]}.stl"))
+                except Exception as exc:
+                    raise Stop(f"{model.name} can't be read: {exc}")
 
         groups = {}  # identical model and rotation -> positions
         for n, (model, angles) in enumerate(zip(models, rotations), 1):
@@ -528,7 +546,8 @@ async def prep(session, ns, server):
         if facts:
             gates.check_parts([p for plate in facts for p in plate.get("parts", [])], [m.name for m in models],
                               ns.copies, staging, findings)
-            gates.check_plates(facts, not staging and models[0].suffix.lower() == ".3mf", findings)
+            laid_out = not staging and models[0].suffix.lower() == ".3mf" and ns.copies == 1
+            gates.check_plates(facts, laid_out, findings)
         supported = {gates.part_number(p) for plate in facts for p in plate.get("supported_parts", [])}
         for positions in groups.values():
             n = positions[0]

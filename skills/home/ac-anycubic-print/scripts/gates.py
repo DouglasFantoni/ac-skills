@@ -107,6 +107,28 @@ def check_overrides(overrides, machine_keys, f):
             f.block("temperature-pair", f"{given[0]} needs {missing} too, or part of the print keeps the old temperature")
 
 
+def hot_settings(value):
+    """Temperature settings above the printer's limits, or unreadable, anywhere inside a tool's arguments."""
+    bad = []
+    if isinstance(value, list):
+        for item in value:
+            bad += hot_settings(item)
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if "_temp" not in key or "range" in key:
+                bad += hot_settings(item)
+                continue
+            limit = MAX_NOZZLE if key.startswith("nozzle") else MAX_BED
+            try:
+                texts = item if isinstance(item, list) else str(item).split(",")
+                ok = all(float(t) <= limit for t in texts)
+            except (TypeError, ValueError):
+                ok = False
+            if not ok:
+                bad.append(f"{key}={item}: at most {limit} C")
+    return bad
+
+
 def check_model(info, overhangs, support_used, f, part=None, label=""):
     if not info["watertight"]:
         f.ask("not-watertight", f"{label}{info['open_edges']} open and {info['overshared_edges']} overshared edges; "
@@ -129,8 +151,8 @@ def part_number(name):
 
 def check_parts(parts, models, copies, staged, f):
     """The slicer silently drops a part that doesn't fit. parts: every object name, over all plates."""
-    if not staged:
-        if not models[0].lower().endswith(".3mf") and len(parts) < copies:
+    if not staged:  # what a single 3MF holds is unknown, but each copy of it is at least one object
+        if (copies > 1 or not models[0].lower().endswith(".3mf")) and len(parts) < copies:
             f.block("parts-missing", f"{models[0]}: wanted {copies}, the sliced file has {len(parts)}")
         return
     numbers_found = [part_number(p) for p in parts]
