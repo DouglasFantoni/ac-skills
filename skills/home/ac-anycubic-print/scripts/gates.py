@@ -29,6 +29,8 @@ SOFT = {
     "unknown-command": "G-code command not seen in normal Kobra X files",
     "long-print": f"over {MAX_HOURS} h",
     "heavy-print": f"over {MAX_GRAMS} g",
+    "extra-plates": "the parts don't fit on one plate",
+    "spool-low": "the recorded spool has less left than the job needs",
 }
 
 BED_PAIRS = [(k + "_initial_layer", k) for k in ("textured_plate_temp", "hot_plate_temp")]
@@ -62,9 +64,10 @@ class Findings:
     def block(self, gate, message):
         self.hard.append((gate, message))
 
-    def ask(self, gate, message):
+    def ask(self, gate, message, part=None):
+        """part (a model's position) makes the key gate:N, so that a yes for one model doesn't cover another."""
         assert gate in SOFT, gate
-        self.soft.append((gate, message))
+        self.soft.append((gate if part is None else f"{gate}:{part}", message))
 
 
 def parse_overrides(items):
@@ -104,24 +107,75 @@ def check_overrides(overrides, machine_keys, f):
             f.block("temperature-pair", f"{given[0]} needs {missing} too, or part of the print keeps the old temperature")
 
 
-def check_model(info, overhangs, support_used, f):
+def hot_settings(value):
+    """Temperature settings above the printer's limits, or unreadable, anywhere inside a tool's arguments."""
+    bad = []
+    if isinstance(value, list):
+        for item in value:
+            bad += hot_settings(item)
+    elif isinstance(value, dict):
+        for key, item in value.items():
+            if "_temp" not in key or "range" in key:
+                bad += hot_settings(item)
+                continue
+            limit = MAX_NOZZLE if key.startswith("nozzle") else MAX_BED
+            try:
+                texts = item if isinstance(item, list) else str(item).split(",")
+                ok = all(float(t) <= limit for t in texts)
+            except (TypeError, ValueError):
+                ok = False
+            if not ok:
+                bad.append(f"{key}={item}: at most {limit} C")
+    return bad
+
+
+def check_model(info, overhangs, support_used, f, part=None, label=""):
     if not info["watertight"]:
-        f.ask("not-watertight", f"{info['open_edges']} open and {info['overshared_edges']} overshared edges; "
-              "the slicer may repair it, look for missing walls in the previews")
+        f.ask("not-watertight", f"{label}{info['open_edges']} open and {info['overshared_edges']} overshared edges; "
+              "the slicer may repair it, look for missing walls in the previews", part)
     if max(info["size_mm"]) < 5:
-        f.ask("tiny-model", f"size {info['size_mm']} mm")
+        f.ask("tiny-model", f"{label}size {info['size_mm']} mm", part)
     if overhangs["overhang_area_mm2"] > 100 and not support_used:
-        f.ask("supports", f"about {overhangs['overhang_area_mm2']:.0f} mm2 faces down at a shallow angle and "
-              "nothing supports it (bridges count too)")
+        f.ask("supports", f"{label}about {overhangs['overhang_area_mm2']:.0f} mm2 faces down at a shallow angle and "
+              "nothing supports it (bridges count too)", part)
     if overhangs["bed_contact_mm2"] < 20:
-        f.ask("bed-contact", f"only {overhangs['bed_contact_mm2']:.1f} mm2 rests on the bed; check the orientation")
+        f.ask("bed-contact", f"{label}only {overhangs['bed_contact_mm2']:.1f} mm2 rests on the bed; "
+              "check the orientation", part)
+
+
+def part_number(name):
+    """The position of the model an object came from: staged files are named <N>_<stem>.stl."""
+    m = re.match(r"(\d+)_", name or "")
+    return int(m[1]) if m else None
+
+
+def check_parts(parts, models, copies, staged, f):
+    """The slicer silently drops a part that doesn't fit. parts: every object name, over all plates."""
+    if not staged:  # what a single 3MF holds is unknown, but each copy of it is at least one object
+        if (copies > 1 or not models[0].lower().endswith(".3mf")) and len(parts) < copies:
+            f.block("parts-missing", f"{models[0]}: wanted {copies}, the sliced file has {len(parts)}")
+        return
+    numbers_found = [part_number(p) for p in parts]
+    for n, model in enumerate(models, 1):
+        found = numbers_found.count(n)
+        if found != copies:
+            f.block("parts-missing", f"model {n} ({model}): wanted {copies}, the sliced file has {found}. "
+                    "It probably does not fit on the bed that way")
+
+
+def check_plates(facts, is_3mf, f):
+    """More than one plate is fine for a 3MF laid out by its author, otherwise it may be a surprise."""
+    if len(facts) > 1 and not is_3mf:
+        lines = "; ".join(f"plate {i}: {', '.join(p.get('parts') or ['?'])}" for i, p in enumerate(facts, 1))
+        f.ask("extra-plates", f"{len(facts)} plates instead of one. {lines}")
 
 
 def scan(lines):
     """Read what one G-code file really does: temperatures, extrusion area, commands, settings."""
     s = {"nozzle": set(), "bed": set(), "first": {}, "later": {"nozzle": set(), "bed": set()}, "bad": [],
-         "unknown": set(), "settings": {}, "extruding_moves": 0, "min": [1e9] * 3, "max": [-1e9] * 3, "objects": 0}
-    pos, relative, layers = [0.0, 0.0, 0.0], False, 0
+         "unknown": set(), "settings": {}, "extruding_moves": 0, "min": [1e9] * 3, "max": [-1e9] * 3, "objects": 0,
+         "supported": set()}
+    pos, relative, layers, part = [0.0, 0.0, 0.0], False, 0, None
 
     def heat(kind, value):
         s[kind].add(value)
@@ -134,6 +188,9 @@ def scan(lines):
         if line.startswith(";"):
             if line.startswith(";LAYER_CHANGE"):
                 layers += 1
+            elif line.startswith(";TYPE:Support"):
+                if part:
+                    s["supported"].add(part)
             else:
                 m = SETTING.match(line)
                 if m:
@@ -178,6 +235,11 @@ def scan(lines):
             s["unknown"].add("G92 with X/Y/Z (shifts the coordinates)")
         elif cmd == "EXCLUDE_OBJECT_DEFINE":
             s["objects"] += 1
+        elif cmd == "EXCLUDE_OBJECT_START":
+            name = re.search(r"NAME=(.*)", line, re.I)  # the raw line: cmd and rest are upper case
+            part = name[1].strip() if name else None
+        elif cmd == "EXCLUDE_OBJECT_END":
+            part = None
         elif cmd not in KNOWN_COMMANDS and not re.fullmatch(r"T\d+", cmd):
             s["unknown"].add(cmd)
     return s
@@ -265,6 +327,8 @@ def check_gcode(name, s, material, overrides, f):
     if total > MAX_GRAMS:
         f.ask("heavy-print", f"{name}: {total:.0f} g")
     return {"file": name, "time_normal": time, "grams": round(total, 2), "material": used_types,
+            "filaments": [{"slot": i + 1, "type": types[i], "grams": round(grams[i], 2)}
+                          for i in used if i < len(grams) and grams[i] > 0],
             "filament_preset": cfg.get("filament_settings_id"), "process_preset": cfg.get("print_settings_id"),
             "nozzle_mm": cfg.get("nozzle_diameter"), "plate_type": cfg.get("curr_bed_type"),
             "brim": cfg.get("brim_type"), "objects": s["objects"],
@@ -287,13 +351,15 @@ def check_file(path, material, overrides, f):
                       for p in ElementTree.fromstring(z.read("Metadata/slice_info.config")).findall("plate")}
             for n in names:
                 with z.open(n) as fh:
-                    one = check_gcode(n.split("/")[1], scan(b.decode("utf-8", "replace") for b in fh),
-                                      material, overrides, f)
+                    scanned = scan(b.decode("utf-8", "replace") for b in fh)
+                one = check_gcode(n.split("/")[1], scanned, material, overrides, f)
                 plate = plates[re.findall(r"\d+", n)[0]]
                 meta = {m.get("key"): m.get("value") for m in plate.findall("metadata")}
                 if meta.get("outside") == "true":
                     f.block("off-bed", f"{one['file']}: the slicer says part of it is outside the printable area")
                 one["support_used"] = meta.get("support_used") == "true"
+                one["parts"] = [o.get("name", "") for o in plate.findall("object")]
+                one["supported_parts"] = sorted(scanned["supported"])
                 one["slicer_warnings"] = [w.get("msg", "").replace("_", " ") for w in plate.findall("warning")]
                 for w in one["slicer_warnings"]:
                     if w not in HARMLESS_WARNINGS:

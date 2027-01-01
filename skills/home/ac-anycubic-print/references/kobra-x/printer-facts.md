@@ -11,9 +11,16 @@ The user can copy the sliced `.gcode` to a USB drive and start it from the print
 
 ## Network
 
-- Cloud and LAN mode exclude each other. LAN mode (Settings > Network > LAN Mode on the printer) turns off cloud and the phone app. Third-party tools (KX-Bridge, Home Assistant) and MCP `send_print` need it. The choice is the user's.
+- Cloud and LAN mode exclude each other. LAN mode (Settings > Network > LAN Mode on the printer) turns off cloud and the phone app. Third-party tools (KX-Bridge, Home Assistant) and MCP `send_print` need it; `send_print` has been used on real prints. The choice is the user's.
 - Cannot connect, codes 11101 / 11402: test with a phone hotspot first. Settings > Network > Region = Global. Prefer 2.4 GHz (the FAQ also lists 5 GHz, the network page only 2.4). A Wi-Fi password with spaces or symbols, or an open network, can fail.
 - https://wiki.anycubic.com/en/fdm-3d-printer/anycubic-kobra-x/device-cannot-connect-to-the-network
+
+## Camera photo
+
+- `printer_camera_snapshot` works over LAN. It needs ffmpeg: `winget install --id Gyan.FFmpeg.Essentials -e`, only with the user's yes, then restart the app so it finds it.
+- Close the slicer's camera view first (one viewer at a time). The tool turns the camera light on for the photo and back off.
+- **The photos came out mostly dark; the cause is not known**, so don't rely on one to decide that the bed is empty or a print is fine: ask the user to look.
+- Take a photo only when asked; don't use it to watch a print.
 
 ## Timelapse
 
