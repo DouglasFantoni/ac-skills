@@ -167,6 +167,26 @@ class FakeInventory:
         return self.spools[spool_id]
 
 
+class LaterTest(Temp):
+    def run_later(self, *words):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            anycubic.later(anycubic.parser().parse_args(["later", *words]), self.dir / "later.jsonl")
+        return out.getvalue()
+
+    def test_add_list_done(self):
+        key = self.run_later("add", "Screw board", "--link", "https://example.org/m", "--note", "scale up").split()[1]
+        self.assertIn('"done": null', self.run_later("list", "screw"))
+        self.run_later("done", key)
+        self.assertNotIn('"done": null', self.run_later("list"))
+        self.assertIn("No saved project matches", self.run_later("list", "boat"))
+
+    def test_refuses_what_it_cant_save(self):
+        for words in (["add"], ["add", "x", "--file", str(self.dir / "no.stl")], ["done", "nope"]):
+            with self.assertRaises(anycubic.Stop):
+                self.run_later(*words)
+
+
 class ArgumentTest(unittest.TestCase):
     def test_rotate(self):
         self.assertEqual(anycubic.parse_rotations(["1:x=90", "2:x=-90", "3:z=45,x=90"], 4),
