@@ -9,6 +9,9 @@
     python anycubic.py history [TEXT] [--limit 10]
     python anycubic.py last [TEXT]
     python anycubic.py used ID [--grams G] [--spool ID] [--again]
+    python anycubic.py later add NAME [--link URL] [--license TEXT] [--note TEXT] [--file PATH ...]
+    python anycubic.py later list [TEXT]
+    python anycubic.py later done ID
 
 Any blocked gate ends with exit code 1, and prep then leaves no sliced file behind.
 Never starts, pauses or stops a print.
@@ -360,6 +363,11 @@ def log_path():
     return state_dir() / printlog.FILE_NAME
 
 
+def later_path():
+    # Documents, not the MCP's AppData folder: a packaged app gets a private AppData that uninstalling deletes.
+    return pathlib.Path.home() / "Documents" / "ac-anycubic-print" / "print-later.jsonl"
+
+
 def history(ns, path):
     entries = (printlog.find(path, ns.text) if ns.text else printlog.read(path))
     if not entries:
@@ -388,6 +396,33 @@ def last(ns, path):
                 print("check_command: "
                       + script_command("check", ps_quote(item["path"]), "--material", ps_quote(entry["material"])))
     print("prep_command: " + prep_command(entry))
+
+
+def later(ns, path):
+    """Projects saved to print another day, in a file next to the print log."""
+    if ns.action == "add":
+        if not ns.text:
+            raise Stop("later add needs a name.")
+        files = [pathlib.Path(f).resolve() for f in ns.file]
+        missing = [str(f) for f in files if not f.is_file()]
+        if missing:
+            raise Stop("File not found: " + ", ".join(missing))
+        entry = {"id": secrets.token_hex(3), "time": now(), "name": ns.text, "link": ns.link, "license": ns.license,
+                 "note": ns.note, "files": [{"path": str(f)} for f in files], "done": None}
+        printlog.append(path, entry)
+        print(f"SAVED {entry['id']} in {path}")
+    elif ns.action == "done":
+        try:
+            printlog.update(path, ns.text, done=now())
+        except KeyError:
+            raise Stop(f"No saved project {ns.text}. See later list.")
+        print(f"{ns.text} marked as done.")
+    else:
+        entries = printlog.find(path, ns.text) if ns.text else printlog.read(path)
+        if not entries:
+            print("No saved project matches." if ns.text else "No project saved yet.")
+        for e in entries:
+            print(json.dumps(e))
 
 
 def used(ns, path, inventory):
@@ -686,7 +721,9 @@ async def run(ns):
 def log_command(ns):
     from anycubic_slicer_mcp import server
 
-    if ns.command == "used":
+    if ns.command == "later":
+        later(ns, later_path())
+    elif ns.command == "used":
         used(ns, log_path(), server.INVENTORY)
     else:
         (history if ns.command == "history" else last)(ns, log_path())
@@ -733,6 +770,13 @@ def parser():
     h.add_argument("text", nargs="?")
     h.add_argument("--limit", type=int, default=10)
     sub.add_parser("last", help="the newest prepared job, and how to repeat it").add_argument("text", nargs="?")
+    w = sub.add_parser("later", help="projects saved to print another day")
+    w.add_argument("action", choices=("add", "list", "done"))
+    w.add_argument("text", nargs="?", help="add: the name; list: words to look for; done: the id")
+    w.add_argument("--link")
+    w.add_argument("--license")
+    w.add_argument("--note")
+    w.add_argument("--file", action="append", default=[], metavar="PATH", help="model file already on this computer")
     u = sub.add_parser("used", help="subtract a printed job from its spool; only after the user says it was printed")
     u.add_argument("id")
     u.add_argument("--grams", type=float, help="grams really used; 0 = never printed")
@@ -761,7 +805,7 @@ def main():
                 sys.exit(subprocess.run([str(exe), "-I", *utf8, __file__, *sys.argv[1:]]).returncode)
         if ns.command == "check":
             check(ns)
-        elif ns.command in ("history", "last", "used"):
+        elif ns.command in ("history", "last", "used", "later"):
             log_command(ns)
         else:
             asyncio.run(run(ns))

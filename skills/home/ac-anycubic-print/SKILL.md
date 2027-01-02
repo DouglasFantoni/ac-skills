@@ -3,7 +3,7 @@ name: ac-anycubic-print
 description: Prepare and check 3D prints for the Anycubic Kobra X on Windows with Slicer Next and the Anycubic Slicer MCP (anycubic-slicer) - slice STL/3MF/OBJ/STEP behind safety checks, several parts on one plate, preview, what was prepared before, help with settings, materials, multicolour, failed prints, error codes and maintenance, and fix the MCP when it loses the selected printer. Use whenever the user wants to print, slice or check a 3D model, mentions Anycubic, Kobra X, Slicer Next, filament or slicer_status, or says "imprimir em 3D", "fatiar", "impressora 3D", "filamento", "bico entupiu", "a peça não gruda", "código de erro da impressora", "imprimir igual à última vez", "repete a última impressão", "imprime de novo aquela peça" or "quanto filamento sobrou", even without naming the MCP. Not for paper printers.
 metadata:
   category: home
-  version: 0.3.1
+  version: 0.4.0
 ---
 
 > **Fonte da verdade:** esta skill vive no repositório `ac-skills` (`skills/home/ac-anycubic-print/`). Nunca edite a cópia instalada no agente: altere no repo, commite e rode `acs update`.
@@ -88,6 +88,12 @@ When the plate has more than one part or the print is long or risky, offer to ch
 ## Print the same again
 
 Run `last` (or `last TEXT`; `history` lists more), tell the user what and when, and that the log shows what was prepared, not printed. Ask whether the same material is loaded. With `files_state` `ready`, run `check_command` and look at the previews again; otherwise run `prep_command`. Accepted gates are asked again. Only `prep` is logged: jobs made with `check`, `tool` or the slicer window are not.
+
+## Print later
+
+When the user wants to keep a project for another day ("salva para imprimir depois"), save it: `later add "NAME" --link URL --license "..." --note "..." --file "C:\\path\\part.stl"`. Put in the note what is still missing (download, measure, scale, test piece) and any safety limit, such as the smallest scale safe for a child. Give only files that stay on this computer: copy uploads out of temporary folders first.
+
+"What do I have to print?": `later list` (or `later list TEXT`; `done` is null while pending). `later done ID` only after the user says it was printed. Saving is not a yes to print. The list is `Documents\\ac-anycubic-print\\print-later.jsonl`, on the user's computer, never in a repository.
 
 ## Spools
 
