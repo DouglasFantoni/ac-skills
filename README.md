@@ -67,7 +67,7 @@ A categoria existe só para organizar o repositório. Na instalação, cada skil
 | `ac-carteira-investidor10` | finance | 0.1.1 |
 | `ac-validador-recomendacoes-b3` | finance | 0.1.1 |
 | `ac-3d-model-finder` | home | 0.1.2 |
-| `ac-anycubic-print` | home | 0.2.0 |
+| `ac-anycubic-print` | home | 0.4.0 |
 | `ac-compras-supermercado` | home | 0.1.1 |
 | `ac-daily-tasks` | home | 0.1.1 |
 | `ac-gasometro-plano-de-corte` | home | 0.1.1 |
