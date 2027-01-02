@@ -20,14 +20,14 @@ Antes do primeiro passo no Chrome, carregue a skill `chrome-browser` se estiver 
 
 {{AC_USER_NAME}} quer comer alimento que não faça mal à saúde. **A lista de ingredientes pesa mais que o preço**: preço só desempata entre produtos que passaram nesta checagem. Vale para toda escolha de custo-benefício, menor preço e para qualquer sugestão ou promoção.
 
-- **Produto já conhecido como bom** (marcado `ingredientes: ok` no `produtos.yaml`, ou verificado antes): pode pegar sem checar de novo.
-- **Produto que ainda não foi visto**: antes de escolher, leia os ingredientes (aba de informações/ficha do produto no site; se o site não mostrar, avise "ingredientes não verificados" no relatório; ou peça a foto da embalagem). Nunca leve no escuro um produto novo de industrializado.
+- **Produto já conhecido como bom** (aquele item, pelo sku ou por marca + nome, tem `veredito: ok` em `ingredientes` no `produtos.yaml`; o veredito não vale para outras marcas ou itens da mesma categoria): pode pegar sem checar de novo.
+- **Produto que ainda não foi visto**: antes de escolher, leia os ingredientes (aba de informações/ficha do produto no site; se o site não mostrar, peça a foto da embalagem). Sem ingredientes lidos, o item fica fora do carrinho e vai para "Precisa da sua atenção" como "ingredientes não verificados". Nunca leve no escuro um produto novo de industrializado.
 - **Referência:** o produto deve ter só os ingredientes que a receita normal dele teria (creme de leite = creme de leite; iogurte = leite e fermento lácteo). Lista curta e reconhecível ganha de lista longa.
 - **Sinais de reprova:** espessantes e estabilizantes (goma xantana, carragena, carboximetilcelulose, celulose microcristalina, fosfatos), emulsificantes, conservantes (benzoato, sorbato, nitrito/nitrato), corantes e aromatizantes artificiais, realçadores (glutamato), adoçantes artificiais, xarope de glicose/milho, gordura vegetal hidrogenada, açúcar adicionado onde não precisa. Um ou outro aditivo inevitável (ex.: fermento, vitamina) não reprova; um bloco de gomas e estabilizantes reprova.
 - **Sem opção boa:** não escolha a "menos pior" em silêncio. Deixe o item fora do carrinho ou leve a de menos aditivos e ponha em "Precisa da sua atenção" com o motivo.
-- **Promoção não salva produto ruim:** "Vale a pena olhar" e as sugestões do 5b só trazem produtos aprovados.
+- **Promoção não salva produto ruim:** "Vale a pena olhar" e as sugestões do 5b nunca trazem reprovados; produto ainda sem ingredientes lidos pode aparecer, marcado "não verificado".
 - **Isentos:** hortifruti e carne in natura. Carne temperada, embutidos, congelados prontos, molhos, bebidas e laticínios sempre passam pela checagem.
-- **Registro:** grave o veredito no `produtos.yaml` (`ingredientes: ok` ou `reprovado`, com motivo curto e data) e a marca reprovada em `marcas_evitar`/`marcas_bloqueadas`, para não repetir a checagem nem a escolha. No relatório, uma linha "Ingredientes checados" com o que foi aprovado/reprovado.
+- **Registro:** grave o veredito por item em `ingredientes` no `produtos.yaml` (sku, marca, nome, `veredito: ok` ou `reprovado`, motivo curto e data) e a marca reprovada em `marcas_evitar`/`marcas_bloqueadas`, para não repetir a checagem nem a escolha. No relatório, uma linha "Ingredientes checados" com o que foi aprovado/reprovado.
 
 ## 1. Pasta de dados
 
@@ -45,7 +45,7 @@ compras-supermercado/
 ├── execucoes/
 │   └── AAAA-MM-DD-HHMM-carrefour.md   # relatório de cada execução
 ├── historico/
-│   ├── carrinhos/AAAA-MM-DD-<provedor>.json   # 1 JSON por carrinho fechado
+│   ├── carrinhos/AAAA-MM-DD-HHMM-<provedor>.json   # 1 JSON por carrinho fechado
 │   └── contagem-produtos.json                 # quantas vezes cada produto entrou num carrinho fechado
 └── scripts/escolher.py      # algoritmo de escolha (cópia de scripts/escolher.py desta skill)
 ```
@@ -83,6 +83,8 @@ produtos:
     tolerancia_tamanho: 0.2         # aceita ±20% do tamanho alvo
     substituir: true                # false = se não achar, só reporta
     obs: ""                         # restrições livres: "integral", "sem lactose", "não pode ser parboilizado"
+    ingredientes:                   # veredito por item checado (seção 0), nunca pela categoria
+      - {sku: "000", marca: Marca A, nome: Arroz Marca A 5kg, veredito: ok, motivo: "", data: 2030-01-01}
 ```
 
 Regras, em linguagem de gente:
@@ -149,12 +151,12 @@ Leia `provedores/<provedor>.md` antes de começar — ele guarda o que execuçõ
 
 {{AC_USER_NAME}} costuma pagar o carrinho e **não avisar**. Por isso, ao começar uma nova execução:
 
-- **Presuma que o carrinho da execução anterior foi comprado** (principalmente se tem mais de um dia), e que o que estava nele já está em casa. Não monte a nova lista repondo esses itens, e trate os itens da Alexa que entraram naquele carrinho como já comprados.
-- Confira o `carrinho_inicial`: carrinho vazio ou diferente do último relatório confirma a compra. Se ele ainda tem exatamente os itens da execução anterior, é carrinho velho: avise no topo do relatório e **não** some itens por cima, nem apague sem ele pedir (risco de comprar em dobro).
+- **Presuma que o carrinho da execução anterior foi comprado** (principalmente se tem mais de um dia) e que o que estava nele já está em casa, salvo se o pedido for refazer a compra (passo 5 da seção 3). Não monte a nova lista repondo esses itens, e trate os itens da Alexa que entraram naquele carrinho como já comprados.
+- Confira o `carrinho_inicial`: carrinho vazio ou diferente do último relatório é indício da compra, não prova. Se ele ainda tem exatamente os itens da execução anterior, é carrinho velho e a presunção não vale: avise no topo do relatório e **não** some itens por cima, nem apague sem ele pedir (risco de comprar em dobro).
 - Se logado, o histórico de pedidos do provedor confirma a compra; leia só, nunca abra pedido.
 - Marque `status` no JSON do carrinho em `historico/carrinhos/`: `montado` ao fechar; `comprado` quando ele confirmar ou o histórico de pedidos provar. Só pergunte "o carrinho de DD/MM foi comprado?" se a dúvida mudar a lista (por exemplo, carrinho com itens antigos e sem relatório novo).
 - Ofereça marcar os itens da Alexa desse carrinho como concluídos; só marque com o ok dele.
-- Se ele disser que comprou, atualize o `status` e use isso como fato: produto que ele disse que vai jogar fora ou não gostou vira `ingredientes: reprovado`/`marcas_evitar`.
+- Se ele disser que comprou, atualize o `status` e use isso como fato: produto que ele disse que vai jogar fora ou não gostou ganha `veredito: reprovado` em `ingredientes` ou vira `marcas_evitar`.
 
 ### Para cada item da lista
 1. **Buscar** com `busca` (ou `nome`) **e também** com "<produto> <marca preferida>" para cada marca preferida, porque a primeira página de resultados é curta e às vezes não traz a marca preferida. Junte por sku e descarte patrocinados. Colete até ~15 resultados com: sku, nome, marca, preço, preço "de" (riscado), texto de promoção (ex. "Leve 3 pague 2", "2ª unidade 50%"), disponibilidade, url. Prefira dados estruturados a ler a tela — veja a seção Carrefour.
@@ -188,8 +190,11 @@ Ao final:
 1. Acrescente ao `historico-precos.csv` uma linha por item escolhido (não grave as alternativas — o histórico é do que foi comprado, para a mediana não ficar enviesada).
 2. Para itens `texto` (sem cadastro), proponha a entrada de `produtos.yaml` que você usaria — não grave sem aprovação, exceto se o cadastro já tiver sido pedido.
 3. Grave o relatório em `execucoes/` e mostre-o na conversa (`SendUserMessage` se for execução agendada).
-4. **Histórico de carrinhos** — sempre que o carrinho for dado como fechado (ou a pessoa pedir): leia o carrinho final do drawer (nome, quantidade, subtotal; confira a soma com o total) e grave `historico/carrinhos/AAAA-MM-DD-<provedor>.json` com data, provedor, CEP, total, frete, `itens[]` (`produto` com id estável, `nome`, `qtd`, `subtotal`, `origem`: alexa/promo/padrao, `obs`) e `removidos_a_pedido`. Grave em UTF-8 sem BOM.
-5. **Contagem por produto** — em `historico/contagem-produtos.json` some +1 a cada produto presente no carrinho fechado (uma vez por carrinho, mesmo com quantidade alta) e registre a data em `carrinhos_contados`. Recriar o mesmo carrinho (pedido cancelado, não entregue) não conta de novo. Se o histórico ainda não existir, reconstrua o que der dos relatórios em `execucoes/` e marque como aproximado (`_backfill`).
+4. **Histórico de carrinhos** — sempre que o carrinho for dado como fechado (ou a pessoa pedir): leia o carrinho final do drawer (nome, quantidade, subtotal; confira a soma com o total) e grave `historico/carrinhos/AAAA-MM-DD-HHMM-<provedor>.json` (HHMM da execução; fechar de novo o mesmo carrinho regrava o mesmo arquivo) com data, `status` (`montado` ou `comprado`), provedor, CEP, total, frete (`null` se desconhecido), `itens[]` (`produto` com id estável, `nome`, `qtd`, `subtotal`, `origem`: padrao/lista/conversa/alexa/promo/manual (manual = já estava no carrinho), `obs`) e `removidos_a_pedido`. Grave em UTF-8 sem BOM.
+5. **Contagem por produto** — em `historico/contagem-produtos.json` some +1 a cada produto presente no carrinho fechado (uma vez por arquivo de carrinho, mesmo com quantidade alta) e registre o nome do arquivo em `carrinhos_contados`. Recriar o mesmo carrinho (pedido cancelado, não entregue) não conta de novo. Se o histórico ainda não existir, reconstrua o que der dos relatórios em `execucoes/` e marque como aproximado (`_backfill`). Formato:
+   ```json
+   {"produtos": {"arroz": 2}, "carrinhos_contados": ["2030-01-01-1000-carrefour.json", "2030-01-08-1000-carrefour.json"], "_backfill": false}
+   ```
 
 Formato do relatório:
 
@@ -225,7 +230,7 @@ Mantenha "Precisa da sua atenção" no topo e enxuto: é o que se lê primeiro. 
 
 ## 5b. Promoções e sugestões
 
-**Promoções que valem a pena — traga sempre, depois de montar o carrinho, sem a pessoa pedir.** Varra em paralelo (`Promise.all` de 6 numa IIFE assíncrona gravando em `window.*`) as categorias que ela costuma comprar: carnes (bovina, moída, frango, linguiça), café/cápsulas, azeite, arroz/feijão, leite/ovos, queijo/presunto, papel, limpeza, biscoitos, congelados, hortifruti. Filtre cards com desconto de pelo menos 25% (15% se houver poucos) ou "leve N pague M", ordene por desconto e mostre o preço de/por. Destaque o que combina com a lista, com marcas preferidas ou com a contagem do histórico. Não adicione nada sem pedido. Quando a pessoa pedir uma categoria específica (carne moída, pipoca, congelados), informe também o preço por kg e só adicione se ela mandar.
+**Promoções que valem a pena — traga sempre, depois de montar o carrinho, sem a pessoa pedir.** Varra em paralelo (`Promise.all` de 6 numa IIFE assíncrona gravando em `window.*`) as categorias que ela costuma comprar: carnes (bovina, moída, frango, linguiça), café/cápsulas, azeite, arroz/feijão, leite/ovos, queijo/presunto, papel, limpeza, biscoitos, congelados, hortifruti. Filtre cards com desconto de pelo menos 25% (15% se houver poucos) ou "leve N pague M", ordene por desconto e mostre o preço de/por; industrializado ainda sem ingredientes lidos sai marcado "não verificado" (seção 0). Destaque o que combina com a lista, com marcas preferidas ou com a contagem do histórico. Não adicione nada sem pedido. Quando a pessoa pedir uma categoria específica (carne moída, pipoca, congelados), informe também o preço por kg e só adicione se ela mandar.
 
 **"O que mais podemos adicionar?"** Leia `historico/contagem-produtos.json` e os últimos carrinhos. Sugira primeiro o que tem a maior contagem e **não está** no carrinho atual (quanto mais vezes entrou, mais prioritário), depois itens de contagem 1, depois promoções. Cite a contagem ("entrou em 3 dos últimos 3 carrinhos"). Para fechar a diferença do **frete grátis**, prefira itens duráveis ou fixos da casa e mostre combinações que passem do limite por pouco; o frete costuma custar mais que um item útil.
 
@@ -237,7 +242,7 @@ Quando {{AC_USER_NAME}} disser coisas como "arroz só Marca A", "pode trocar o s
 
 ## 7. Execução agendada
 
-Pode rodar por tarefa agendada (ex.: semanal). Se o formato do relatório ou o fluxo mudarem, atualize também a tarefa agendada. A tarefa precisa do computador de {{AC_USER_NAME}} (`requires_local_device: true`) porque usa o Chrome e a pasta de dados. O Chrome precisa estar aberto com a extensão; se não estiver, a execução registra a falha e avisa — não há o que fazer sem ele. Sem ninguém olhando: não pergunte nada, use a lista padrão, siga as regras e deixe tudo no relatório.
+Pode rodar por tarefa agendada (ex.: semanal). Se o formato do relatório ou o fluxo mudarem, atualize também a tarefa agendada. A tarefa precisa do computador de {{AC_USER_NAME}} (`requires_local_device: true`) porque usa o Chrome e a pasta de dados. O Chrome precisa estar aberto com a extensão; se não estiver, a execução registra a falha e avisa — não há o que fazer sem ele. Sem ninguém olhando: não pergunte nada (produto novo sem ingredientes legíveis no site fica fora, seção 0), use a lista padrão, siga as regras e deixe tudo no relatório.
 
 ## 8. Fim da execução e aprendizado
 
