@@ -9,6 +9,7 @@ Read only the file that matches. An ordinary PLA print with the stock preset usu
 | Filament is not PLA (PETG, TPU, ABS/ASA, PVA, carbon-filled), or needs drying | `other-materials.md` |
 | Two or more colours or materials, purge waste, colour bleed, filament backup | `multicolor.md` |
 | Print came out bad or stopped, and there is no code on the screen | `print-failed.md` |
+| A result looks bad, or the part has lettering: what earlier sessions learned | `../lessons.md` |
 | The printer shows a numeric code | `error-codes.md` |
 | New filament brand, dimensions or flow off, after moving or servicing the printer | `calibration.md` |
 | Cleaning, lubrication, changing the nozzle | `maintenance.md` |
